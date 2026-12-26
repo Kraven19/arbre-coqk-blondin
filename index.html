@@ -472,6 +472,7 @@ const reperes={
   trois:['guadeloupe',[184,143,'Trois-Rivières',-15]]
 };
 function carteRecit(cle){
+  if(!reperes[cle])return '';
   const [fond,...points]=reperes[cle];
   return '<svg viewBox="0 0 400 168" role="img" aria-label="'+esc(points.map(a=>a[2]).join(', '))+'"><path fill="#356452" stroke="#688777" d="'+DATA.fonds[fond]+'"/>'+
     points.map(([x,y,nom,dy,dx=0])=>'<circle cx="'+x+'" cy="'+y+'" r="4" fill="#ffe1a3" stroke="#092019"/><text x="'+(x+dx)+'" y="'+(y+dy)+'" text-anchor="middle">'+esc(nom)+'</text>').join('')+'</svg>'
@@ -496,7 +497,7 @@ function modeRecit(i){
       carteRecit(carte)+(carte==='migration'?'<div class="trajet">Selles-sur-Nahon · Mariage en 1936<br>Jazennes · Première gérance<br>Saint-André-de-Lidon · Deuxième gérance</div>':'')+
       texte.map(t=>'<p>'+esc(t)+'</p>').join('')+'<details><summary>Sources et témoignages</summary>'+esc(source)+
       liens.map(([nom,url])=>'<a target="_blank" rel="noopener noreferrer" href="'+esc(url.startsWith('https://')?url:'https://www.geneanet.org/registres/view/'+url)+'">'+esc(nom)+' ↗</a>').join('')+
-      '<small>Fond de carte · Natural Earth via World Atlas. Repères approximatifs.</small></details>'+
+      (reperes[carte]?'<small>Fond de carte · Natural Earth via World Atlas. Repères approximatifs.</small>':'')+'</details>'+
       '<button class="suite" data-index="-1">Choisir une autre histoire</button>'
   }
   panneau.scrollTop=0;panneau.focus({preventScroll:true})
