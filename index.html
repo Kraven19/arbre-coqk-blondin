@@ -204,7 +204,7 @@ const add=(id,ch,sex,g,q)=>{const d=B.get(id),by=year(d.naissance),dy=year(d.dec
   const short=(e,y)=>(/^vers|^env/i.test(e.date)?'v. ':/^apr/i.test(e.date)?'apr. ':/^avant/i.test(e.date)?'av. ':'')+y;
   p.yr=d.vivant?'':by&&dy?short(d.naissance,by)+'–'+short(d.deces,dy):by?'né'+(sex?'e ':' ')+short(d.naissance,by):dy?'mort'+(sex?'e ':' ')+short(d.deces,dy):'dates inconnues';
   p.pl=(d.naissance?.lieu||'').replace(/\s*[\[(].*$/,'');
-  p.sibs=DATA.personnes.filter(o=>o.id!=id&&((d.pere&&o.pere==d.pere)||(d.mere&&o.mere==d.mere)));
+  p.sibs=DATA.personnes.filter(o=>o.id!=id&&((d.pere&&o.pere==d.pere)||(d.mere&&o.mere==d.mere)||(d.fratrie||[]).includes(o.id)||(o.fratrie||[]).includes(id)));
   if(g==2)REG[q].n=d.branche||p.sn;
   if(B.has(d.pere))p.fa=add(d.pere,p,0,g+1,g==0?0:q);
   if(B.has(d.mere))p.mo=add(d.mere,p,1,g+1,g==0?2:g==1?q+1:q);
@@ -229,11 +229,13 @@ REG.forEach((_,q)=>{let top=P.filter(p=>p.g==2&&p.q==q);if(!top.length||top[0].n
 /* proches hors lignée directe : la recherche les trouve et mène à l'ancêtre le plus proche */
 const norm=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),KIN=[];
 {const at=new Map(P.map(p=>[p.id,p])),left=DATA.personnes.filter(o=>!at.has(o.id));
- const link=o=>{for(const[k,w]of[['pere','enfant de '],['mere','enfant de ']])if(at.has(o[k]))return[at.get(o[k]),w+B.get(o[k]).prenoms];
+ const link=o=>{const sibling=P.find(p=>p.sibs.includes(o));
+  if(sibling)return[sibling,'fratrie de '+sibling.fn];
+  for(const[k,w]of[['pere','enfant de '],['mere','enfant de ']])if(at.has(o[k]))return[at.get(o[k]),w+B.get(o[k]).prenoms];
   for(const x of DATA.personnes)if(at.has(x.id)){if(x.pere==o.id||x.mere==o.id)return[at.get(x.id),'parent de '+x.prenoms];
    if((o.mariages||[]).some(m=>m.avec==x.id)||(x.mariages||[]).some(m=>m.avec==o.id))return[at.get(x.id),'conjoint(e) de '+x.prenoms]}};
  for(let go=1;go;){go=0;for(const o of [...left]){const l=link(o);if(!l)continue;at.set(o.id,l[0]);left.splice(left.indexOf(o),1);go=1;
-  const name=o.prenoms+(o.nom&&o.nom[0]!='('?' '+o.nom:'');KIN.push({i:l[0].i,name,sub:l[1],key:norm([name,...(o.variantes||[]),o.naissance?.lieu||'',o.naissance?.date||''].join(' '))})}}
+  const name=o.prenoms+(o.nom&&o.nom[0]!='('?' '+o.nom:'');KIN.push({i:l[0].i,kin:o.id,name,sub:l[1],key:norm([name,...(o.variantes||[]),o.naissance?.lieu||'',o.naissance?.date||''].join(' '))})}}
  if(left.length)console.info('Sans lien connu :',left.map(o=>o.id).join(', '))}
 const byWeight=[...P].sort((a,b)=>b.n-a.n);
 
@@ -608,7 +610,7 @@ function dessineLieux(){
 const familles=[],places=new Set(P.map(p=>p.id));
 for(const p of P){
   const membres=[];
-  for(const o of p.sibs)if(!places.has(o.id)&&['pere','mere'].some(k=>o[k]===p.d[k]&&B.has(o[k]))){
+  for(const o of p.sibs)if(!places.has(o.id)){
     places.add(o.id);membres.push(o)
   }
   if(membres.length)familles.push({p,membres})
@@ -924,20 +926,56 @@ function photograph(p){
   return '<figure>'+img+(note?'<figcaption>'+note+'</figcaption>':'')+'</figure>'
 }
 const nomProche=o=>o.prenoms+(o.nom&&o.nom[0]!='('&&!o.vivant?' '+o.nom:'');
+const event=(label,e)=>e&&(e.date||e.lieu)?
+  '<div class="event"><b>'+label+'</b> '+esc(e.date)+'<small>'+esc(e.lieu)+'</small></div>':'';
+const events=d=>d.vivant?'':event('Naissance',d.naissance)+
+  (d.mariages||[]).map(o=>event('Mariage',o)).join('')+event('Décès',d.deces);
+const story=(f,lead=false)=>'<p class="'+(lead?'lead':'')+'">'+esc(f.texte)+
+  '<br>'+status(f.statut)+'</p>';
+const sourceLink=(url,label)=>'<a target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(label)+'</a>';
+const isWeb=url=>/^https?:\/\/[^\s]+$/i.test(url||'');
+const captures=s=>(s.captures||[]).filter(file=>/^(?:recherches-Thomas|recherches)\/actes\//.test(file)&&
+  /\.(?:jpe?g|png|webp|pdf)$/i.test(file)&&!file.includes('\\')&&file.split('/').every(part=>part&&part!=='.'&&part!=='..'));
+function sourcesPour(d){
+  if(d.vivant)return '';
+  const refs=[...(d.sources||[])];
+  for(const f of d.faits||[])if(f.source&&!refs.some(s=>s.libelle.startsWith(f.source)))refs.push({libelle:f.source});
+  if(!refs.length)return '';
+  return '<details><summary>Sources ('+refs.length+')</summary>'+refs.map(s=>{
+    const url=s.url||(s.detail||'').match(/https?:\/\/[^\s<>]+/i)?.[0]?.replace(/[.,;)\]]+$/,'');
+    const fichiers=captures(s);
+    return '<p><b>'+esc(s.libelle)+'</b><br><small>'+esc(s.detail||'')+'</small>'+
+      fichiers.map((file,i)=>'<br>'+sourceLink(file.split('/').map(encodeURIComponent).join('/'),
+        'Ouvrir la capture conservée'+(fichiers.length>1?' '+(i+1):''))).join('')+
+      (isWeb(url)?'<br>'+sourceLink(url,'Consulter la source en ligne'):'')+'</p>'
+  }).join('')+'</details>'
+}
+function relevesPour(d){
+  if(d.vivant||!d.releves?.length)return '';
+  const champs=[['naissance','Naissance'],['deces','Décès'],['union','Union'],['metier','Activité'],
+    ['histoire','Détail'],['controle','À vérifier']];
+  return '<details><summary>Relevés de recherche à recouper ('+d.releves.length+')</summary>'+
+    d.releves.map(r=>'<p><b>'+esc(r.lecture)+'</b></p>'+champs.map(([cle,label])=>r[cle]?
+      '<p><b>'+label+'</b> '+esc(r[cle])+'</p>':'').join('')+
+      (isWeb(r.url)?'<p>'+sourceLink(r.url,'Ouvrir le relevé')+'</p>':'')).join('')+'</details>'
+}
+function portraitProche(p,o){
+  const nom=nomProche(o);
+  return '<header><button id="x" aria-label="Fermer le portrait">×</button><div class="kicker">'+
+    (p.sibs.includes(o)?'Fratrie de ':'Famille de ')+esc(p.name)+'</div><h2 id="person">'+esc(nom)+
+    '</h2></header><div class="body" tabindex="0">'+(o.vivant?'<p>Dates et lieux masqués</p>':
+      '<p>'+status(o.statut)+'</p>'+events(o)+(o.faits||[]).map(f=>story(f)).join('')+
+      (o.note?'<p>'+esc(o.note)+'</p>':'')+sourcesPour(o)+relevesPour(o))+
+    '<button data-i="'+p.i+'">Revenir à '+esc(p.fn)+'</button></div>'
+}
 function portrait(p,proche){
+  if(proche)return portraitProche(p,proche);
   const d=p.d,r=rel(p);
   const family=(q,l)=>q?'<button data-i="'+q.i+'">'+l+' · '+esc(q.fn)+'</button>':'';
-  const event=(label,e)=>e&&(e.date||e.lieu)?
-    '<div class="event"><b>'+label+'</b> '+esc(e.date)+'<small>'+esc(e.lieu)+'</small></div>':'';
-  const events=d.vivant?'':event('Naissance',d.naissance)+
-    (d.mariages||[]).map(o=>event('Mariage',o)).join('')+event('Décès',d.deces);
+  const reperes=events(d);
   const anecdote=!d.vivant&&DATA.anecdotes[p.id];
   const recits=d.vivant?[]:DATA.recits.filter(r=>r[0]===p.id);
   const facts=d.vivant?[]:(d.faits||[]).filter(f=>!anecdote||!/^Elle signe « Baudoin »/.test(f.texte));
-  const story=(f,lead=false)=>'<p class="'+(lead?'lead':'')+'">'+esc(f.texte)+
-    '<br>'+status(f.statut)+'</p>';
-  const sources=d.vivant?[]:(d.sources||[]).map(o=>[o.libelle,o.detail].filter(Boolean).join(' · '));
-  for(const f of facts)if(f.source&&!sources.some(s=>s.startsWith(f.source)))sources.push(f.source);
   const heading='<header><button id="x" aria-label="Fermer le portrait">×</button>'+
     '<div class="kicker">'+(p==ME?'Point de départ':'Génération '+p.g+' · '+esc(REG[p.q].n))+'</div>'+
     '<h2 id="person">'+esc(p.name)+'</h2><small>'+esc(d.vivant?'Dates et lieux masqués':p.yr)+'</small></header>';
@@ -945,8 +983,6 @@ function portrait(p,proche){
     '<p>'+ME.proof[0]+' prouvés · '+ME.proof[1]+' à confirmer · '+ME.proof[2]+' hypothèses</p>':'';
   const trail=p==ME?'':'<p><small>'+esc(WHO)+' → '+r.join(' → ')+'</small></p>';
   return heading+'<div class="body" tabindex="0">'+photograph(p)+intro+
-    (proche?'<h3>Dans sa fratrie</h3><p class="lead">'+esc(nomProche(proche))+'</p>'+
-      (proche.vivant?'':event('Naissance',proche.naissance)+event('Décès',proche.deces)+status(proche.statut)):'')+
     (anecdote?'<h3>Anecdote familiale</h3><p class="lead">'+esc(anecdote)+'</p>':'')+
     recits.map(([,titre,,,texte,source,,liens=[]])=>
       '<details><summary>'+esc(titre)+'</summary>'+texte.map(t=>'<p>'+esc(t)+'</p>').join('')+
@@ -954,17 +990,17 @@ function portrait(p,proche){
         '<p><a target="_blank" rel="noopener noreferrer" href="'+esc(url.startsWith('https://')?url:'https://www.geneanet.org/registres/view/'+url)+'">'+esc(nom)+' ↗</a></p>').join('')+'</details>'
     ).join('')+
     (facts.length?story(facts[0],!anecdote):'')+
-    (events?'<h3>Repères</h3>'+events:'')+
+    (reperes?'<h3>Repères</h3>'+reperes:'')+
     (p!=ME&&!d.vivant?'<p>Identité · '+status(d.statut)+'</p>':'')+
     (facts.length>1?'<h3>Au fil de sa vie</h3>'+facts.slice(1).map(f=>story(f)).join(''):'')+
     (d.note&&!d.vivant?'<p>'+esc(d.note)+'</p>':'')+
     '<h3>Liens familiaux</h3>'+trail+
-    (p.sibs.length?'<p>Frères et sœurs connus · '+p.sibs.map(o=>esc(o.prenoms)).join(', ')+'</p>':'')+
+    (p.sibs.length?'<h4>Frères et sœurs</h4>'+p.sibs.map(o=>
+      '<button data-i="'+p.i+'" data-kin="'+esc(o.id)+'">'+esc(nomProche(o))+'</button>').join(''):'')+
     (!p.fa&&!p.mo?'<p>Parents inconnus, piste à creuser.</p>':'')+
     family(p.ch,'Enfant')+family(p.fa,'Père')+family(p.mo,'Mère')+
     (p.tw?'<button data-i="'+p.tw.i+'">Voir l’autre branche</button>':'')+
-    (sources.length?'<details><summary>Sources ('+sources.length+')</summary>'+
-      sources.map(s=>'<small>'+esc(s)+'</small>').join('')+'</details>':'')+'</div>'
+    sourcesPour(d)+relevesPour(d)+'</div>'
 }
 function choose(p,go,proche){
   survol=null;
@@ -982,7 +1018,7 @@ $('card').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
   if(tour)endJourney();
   if(b.id=='x'){choose(null);cv.focus()}
-  else choose(P[b.dataset.i],true)
+  else choose(P[b.dataset.i],true,B.get(b.dataset.kin))
 };
 
 /* ---------- gestes ---------- */
@@ -1139,11 +1175,11 @@ $('q').oninput=()=>{
     i:p.i,name:p.name,sub:[p.yr,p.pl].filter(Boolean).join(', ')
   }));
   const list=direct.concat(KIN.filter(matches)).sort((a,b)=>rank(a)-rank(b)).slice(0,7);
-  hits.innerHTML=list.map(o=>'<button data-i="'+o.i+'">'+esc(o.name)+'<small>'+esc(o.sub)+'</small></button>').join('')||
+  hits.innerHTML=list.map(o=>'<button data-i="'+o.i+'"'+(o.kin?' data-kin="'+esc(o.kin)+'"':'')+'>'+esc(o.name)+'<small>'+esc(o.sub)+'</small></button>').join('')||
     '<button disabled>Personne à ce nom</button>';
 };
 $('q').onkeydown=e=>{if(e.key=='Enter')$('hits').querySelector('[data-i]')?.click()};
-$('hits').onclick=e=>{const b=e.target.closest('[data-i]');if(b){openLines(false);$('hits').innerHTML='';$('q').value='';$('q').blur();choose(P[b.dataset.i],1)}};
+$('hits').onclick=e=>{const b=e.target.closest('[data-i]');if(b){openLines(false);$('hits').innerHTML='';$('q').value='';$('q').blur();choose(P[b.dataset.i],1,B.get(b.dataset.kin))}};
 
 const size=()=>{W=$('app').clientWidth;H=$('app').clientHeight;dpr=Math.min(2,devicePixelRatio||1);cv.width=W*dpr;cv.height=H*dpr;mm.width=150*dpr;mm.height=104*dpr;if(!W||!H)return;layouts();if(morph==1)cur.set(L[view]);const f=fit(view);kfit=f.k;if(sel){cam=near(sel);fly=null}else if(!moved){cam=f;fly=null}rects()};
 const panels=new ResizeObserver(rects);
