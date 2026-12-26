@@ -962,13 +962,22 @@ function relevesPour(d){
       '<p><b>'+label+'</b> '+esc(r[cle])+'</p>':'').join('')+
       (isWeb(r.url)?'<p>'+sourceLink(r.url,'Ouvrir le relevé')+'</p>':'')).join('')+'</details>'
 }
+function fichesGeneanet(d){
+  if(d.vivant||!d.fiches_geneanet?.length)return '';
+  const champs=[['naissance','Naissance'],['deces','Décès'],['union','Union'],['metier','Métier']];
+  return '<details open><summary>Repères relevés sur Geneanet</summary>'+
+    '<p><small>Renseignements publiés sur Geneanet, à recouper avec les actes.</small></p>'+
+    d.fiches_geneanet.map(f=>champs.map(([cle,label])=>f[cle]?
+      '<p><b>'+label+'</b> '+esc(f[cle])+'</p>':'').join('')+
+      '<p>'+sourceLink(f.url,'Consulter la fiche Geneanet')+'</p>').join('')+'</details>'
+}
 function portraitProche(p,o){
   const nom=nomProche(o);
   return '<header><button id="x" aria-label="Fermer le portrait">×</button><div class="kicker">'+
     (p.sibs.includes(o)?'Fratrie de ':'Famille de ')+esc(p.name)+'</div><h2 id="person">'+esc(nom)+
     '</h2></header><div class="body" tabindex="0">'+(o.vivant?'<p>Dates et lieux masqués</p>':
       '<p>'+status(o.statut)+'</p>'+events(o)+(o.faits||[]).map(f=>story(f)).join('')+
-      (o.note?'<p>'+esc(o.note)+'</p>':'')+sourcesPour(o)+relevesPour(o))+
+      (o.note?'<p>'+esc(o.note)+'</p>':'')+fichesGeneanet(o)+sourcesPour(o)+relevesPour(o))+
     '<button data-i="'+p.i+'">Revenir à '+esc(p.fn)+'</button></div>'
 }
 function portrait(p,proche){
@@ -994,6 +1003,7 @@ function portrait(p,proche){
     ).join('')+
     (facts.length?story(facts[0],!anecdote):'')+
     (reperes?'<h3>Repères</h3>'+reperes:'')+
+    fichesGeneanet(d)+
     (p!=ME&&!d.vivant?'<p>Identité · '+status(d.statut)+'</p>':'')+
     (facts.length>1?'<h3>Au fil de sa vie</h3>'+facts.slice(1).map(f=>story(f)).join(''):'')+
     (d.note&&!d.vivant?'<p>'+esc(d.note)+'</p>':'')+
