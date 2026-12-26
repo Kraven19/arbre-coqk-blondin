@@ -289,13 +289,28 @@ function draw(t,dt){
     g.globalAlpha=glass;g.strokeStyle='#071a14';g.lineWidth=clamp(9*k,.5,7);g.stroke()}
   /* liens */
   const plain=grow==99&&(wt[3]==0||wt[3]==1);
+  // La rivière va des ancêtres à gauche vers la racine à droite.
+  // Un seul reflet parcourt la partie visible de la lignée, sans halo.
+  let reflet=null;
+  if(wt[2]===1&&plain&&act?.ch&&!tour&&!still){
+    const debut=Math.max(0,X(cur[act.i*S])),fin=Math.min(W,X(cur[ME.i*S]));
+    if(fin>debut){
+      const rayon=clamp((fin-debut)*.14,22,68);
+      const x=mix(debut-rayon,fin+rayon,(t%5600)/5600);
+      reflet=g.createLinearGradient(x-rayon,0,x+rayon,0);
+      reflet.addColorStop(0,CREAM+'00');reflet.addColorStop(.5,CREAM);reflet.addColorStop(1,CREAM+'00')
+    }
+  }
   if(glass<1)for(let z=0;z<2;z++)for(const p of byWeight){if(!p.ch||on.has(p)!=!!z)continue;const o=p.i*S,c=p.ch.i*S,gr=clamp(grow-p.g+1);if(!gr)continue;
     T(cur[c],cur[c+1]);const x0=pt[0],y0=pt[1];T(cur[o+6],cur[o+7]);const x3=pt[0],y3=pt[1],M=60+300*k;
     if(Math.max(x0,x3)<-M||Math.min(x0,x3)>W+M||Math.max(y0,y3)<-M||Math.min(y0,y3)>H+M)continue;
     g.strokeStyle=p.col;g.globalAlpha=(act&&!z?.16:(gal>.5&&!z?.6:.95)*(z||p.ok==2?1:p.ok?.8:.58))*(1-glass);g.lineWidth=Math.max(z?2.6:.7+wt[3]*.9,cur[o+8]*k);g.beginPath();
     if(plain){g.moveTo(x0,y0);const a=T(cur[o+2],cur[o+3])[0],b=pt[1],c=T(cur[o+4],cur[o+5])[0],d=pt[1];if(wt[3])g.lineTo(a,b),g.lineTo(c,d),g.lineTo(x3,y3);else g.bezierCurveTo(a,b,c,d,x3,y3)}
     else for(let j=0;j<=14;j++){at(p.i,j/14*gr);j?g.lineTo(pt[0],pt[1]):g.moveTo(pt[0],pt[1])}
-    g.stroke()}
+    g.stroke();
+    if(reflet&&z){
+      g.globalAlpha=.32;g.strokeStyle=reflet;g.lineWidth=clamp(g.lineWidth*.23,1,2.4);g.stroke()
+    }}
   /* lumières qui descendent vers vous */
   if(grow==99&&glass<.6)for(const d of drops){d.t-=d.s*dt/1000;if(d.t<=0){d.p=d.p.ch;if(!d.p||!d.p.ch)d.p=P[1+Math.random()*(N-1)|0];d.t=1}
     if(act&&!on.has(d.p))continue;at(d.p.i,d.t);if(pt[0]<0||pt[0]>W||pt[1]<0||pt[1]>H)continue;g.globalAlpha=.9*(1-glass);g.fillStyle='#fff';g.beginPath();g.arc(pt[0],pt[1],Math.min(3.2,1.3+rz*.12),0,TAU);g.fill()}
@@ -308,6 +323,12 @@ function draw(t,dt){
     g.globalAlpha=al;g.beginPath();g.arc(x,y,r,0,TAU);
     if(!me&&r>3&&gal<.5&&(!p.ok||wt[3]>.5)){g.fillStyle='#0d2b24';g.fill();g.lineWidth=Math.max(1.4,r*.3);g.strokeStyle=wt[3]>.5&&p.ok?CREAM:p.col;g.stroke()}
     else{g.fillStyle=p.g&&wt[2]<.5?p.col:CREAM;g.fill();if(r>3&&!me){g.lineWidth=2;g.strokeStyle='#0d2b24';g.stroke()}}
+    // Deux lignes parentales se rejoignent ici. Le filet reste dans la station.
+    if(wt[3]===1&&!me&&p.fa&&p.mo&&r>5&&rz>1.8){
+      g.globalAlpha=al*.68*clamp((r-5)/2)*clamp(rz-1.8);
+      g.strokeStyle=p.ok?CREAM:p.col;g.lineWidth=1.1;
+      g.beginPath();g.arc(x,y,r*.54,0,TAU);g.stroke()
+    }
     if(me&&!still){const q=t/2200%1;g.globalAlpha=(1-q)*.6;g.lineWidth=1.5;g.strokeStyle=CREAM;g.beginPath();g.arc(x,y,r+q*26,0,TAU);g.stroke()}
     if(p==sel){g.globalAlpha=1;g.lineWidth=2.5;g.strokeStyle='#fff';g.beginPath();g.arc(x,y,r+6,0,TAU);g.stroke()}}
   if(sel&&sel.tw){const a=sel,b=sel.tw;g.globalAlpha=.9;g.strokeStyle='#fff';g.lineWidth=1.6;g.setLineDash([4,6]);g.beginPath();g.moveTo(a.x,a.y);g.quadraticCurveTo((a.x+b.x)/2,(a.y+b.y)/2-60,b.x,b.y);g.stroke();g.setLineDash([])}
