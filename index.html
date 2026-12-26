@@ -110,9 +110,13 @@ nav button{padding:0 6px;font-size:12px}
 }
 </style>
 <style>
-#lieux,#geoControls,#repere{position:absolute;z-index:3}
-#lieux{left:16px;top:calc(15px + env(safe-area-inset-top,0px));background:#092019;border:1px solid #547461;padding:0 16px}
-.geo :is(#tools,#nav,#card,#find,#lines,#lieux),.playing #lieux,.reading #lieux{display:none}
+#modes,#geoControls,#repere{position:absolute;z-index:3}
+#modes{left:16px;top:calc(15px + env(safe-area-inset-top,0px));display:flex;align-items:center;gap:10px;white-space:nowrap}
+#lieux{background:#092019;border:1px solid #547461;padding:0 16px}
+#parentes{display:flex;padding:3px;background:#092019;border-radius:12px;font-size:14px}
+#parentes [aria-pressed=true]{background:var(--ink);color:#11352a}
+#find:focus-within{z-index:4}
+.geo :is(#tools,#nav,#card,#find,#lines,#modes),.playing #modes,.reading #modes{display:none}
 .geo #c{pointer-events:none}
 #geoControls{left:16px;right:16px;top:calc(14px + env(safe-area-inset-top,0px));display:flex;justify-content:space-between;align-items:center;font-size:14px}
 #geoControls div{display:flex;padding:3px;background:#092019;border-radius:12px}
@@ -144,11 +148,22 @@ nav button{padding:0 6px;font-size:12px}
 }
 @media(max-height:550px){#recit{top:68px;bottom:6px;max-height:none}}
 #repere{bottom:var(--bottom);left:16px;right:16px;text-align:center;font-size:14px;color:#dfeada}
-@media(max-width:760px) and (min-height:541px){#lieux{top:calc(68px + env(safe-area-inset-top,0px))}}
+@media(max-width:760px){
+#modes{gap:6px;left:10px;top:calc(68px + env(safe-area-inset-top,0px))}
+#modes button{font-size:clamp(12px,3.55vw,14px);padding:0 clamp(5px,2.2vw,12px)}
+}
+@media(max-height:540px) and (min-width:620px){#modes{top:4px;left:10px;gap:6px}#modes button{padding:0 8px;font-size:13px}}
+@media(max-height:540px) and (max-width:619px){#modes{top:54px}}
 @media(max-width:820px){#geoControls{left:10px;right:10px;font-size:13px;top:calc(8px + env(safe-area-inset-top,0px))}}
 </style>
 <div id="app">
+<div id="modes">
 <button id="lieux" aria-controls="geoControls" aria-expanded="false">⌖ &nbsp; Lieux</button>
+<div id="parentes" role="group" aria-label="Personnes affichées">
+<button id="directe" aria-pressed="true" aria-controls="c">Lignée directe</button>
+<button id="fratries" aria-pressed="false" aria-controls="c">Fratries</button>
+</div>
+</div>
 <div id="geoControls" hidden><button id="sortie">‹ Arbre</button><div><button id="branches" aria-pressed="true">Sur les branches</button><button id="histoires" aria-pressed="false">Par histoire</button></div></div>
 <aside id="recit" hidden aria-label="Histoires de famille" tabindex="-1"></aside>
 <div id="repere" hidden></div>
@@ -277,6 +292,46 @@ function positionsRadiales(vivant){
   return place
 }
 const cercle=positionsRadiales(false),ramure=positionsRadiales(true);
+// Seul le rameau de Daniel se retourne pour ouvrir les branches alliées à gauche.
+const pivotChauvin=P.find(p=>p.id==='daniel'&&p.q===2&&p.fa?.id==='louis_chauvin');
+const rattachementChauvin=P.find(p=>p.id==='marguerite_chauvin'&&p.fa?.id==='mc_2');
+const bordDaniel=[];
+if(pivotChauvin){
+  const mesurerRameau=p=>{
+    if(!p)return;
+    bordDaniel[p.g]=Math.min(bordDaniel[p.g]??Infinity,cercle[p.i]);
+    mesurerRameau(p.fa);mesurerRameau(p.mo)
+  };
+  mesurerRameau(pivotChauvin)
+}
+if(B.has('daniel')&&B.has('mohammed')&&B.has('abel_bellamy')){
+  const axes=[
+    [90,137,[0,0,-4,8,9]],
+    [137,179,[0,0,-2,3,4]],
+    [179,365,[0,0,18,36,43,44,28,16,8,3]],
+    [365,450,[0,0,5,0,7,14,16,17,17,16,11,6,3]]
+  ];
+  for(const p of P){
+    if(p.g<2)continue;
+    if(pivotChauvin&&p.q===2){
+      let a=p;
+      while(a.g>3)a=a.ch;
+      const angle=cercle[p.i]*360+90;
+      if(a===pivotChauvin){
+        const axe=[0,0,0,238,233,229,224,219,215,211][p.g]||208;
+        cercle[p.i]=(axe-90)/360-(cercle[p.i]-bordDaniel[p.g])*1.5;
+      }else{
+        const deplacement=[0,0,11,14,21,19,12,10,7,3][p.g]||0;
+        cercle[p.i]+=deplacement*clamp((365-angle)/130)/360;
+      }
+      continue;
+    }
+    const [lo,hi,delta]=axes[p.q],a=cercle[p.i]*360+90;
+    const shift=delta[p.g]||0;
+    const taper=shift<0?clamp((a-lo)/22):clamp((hi-a)/(p.q===2?140:p.q===3?80:27));
+    cercle[p.i]+=shift*taper/360;
+  }
+}
 const metroRow=[];
 {const chain=h=>{const c=[];for(let p=h;p;p=p.fa)c.push(p);let up=0,dn=0,side=h.q%2;const put=[];
   for(let i=c.length-1;i>=0;i--){const m=c[i].mo;if(!m)continue;const b=chain(m);
@@ -400,7 +455,7 @@ function quadrillageMetro(){
   g.stroke();g.restore()
 }
 const stars=Array.from({length:260},()=>[Math.random(),Math.random(),Math.random()]);
-let boxes=[],ui=[],targets=[];const rects=()=>{ui=['#find','#tools','#nav','#card','#lines','#journey','#lieux'].map(q=>document.querySelector(q)).filter(e=>e.offsetWidth&&getComputedStyle(e).visibility!='hidden').map(e=>{const b=e.getBoundingClientRect();return[b.left,b.top,b.width,b.height]})};
+let boxes=[],ui=[],targets=[];const rects=()=>{ui=['#find','#tools','#nav','#card','#lines','#journey','#modes'].map(q=>document.querySelector(q)).filter(e=>e.offsetWidth&&getComputedStyle(e).visibility!='hidden').map(e=>{const b=e.getBoundingClientRect();return[b.left,b.top,b.width,b.height]})};
 const free=(x,y,w,h)=>{for(const b of boxes)if(x<b[0]+b[2]&&x+w>b[0]&&y<b[1]+b[3]&&y+h>b[1])return false;boxes.push([x,y,w,h]);return true};
 const text=(s,x,y,col,a,font)=>{g.font=font;g.textAlign='center';g.globalAlpha=a;g.lineWidth=4;g.strokeStyle='#0d2b24';g.strokeText(s,x,y);g.fillStyle=col;g.fillText(s,x,y)};
 let last=0,g0=0,avantLieux=null,heros=null;
@@ -539,7 +594,172 @@ function dessineLieux(){
   const libelle=n+' lieux affichés sur '+groupes.size+' · Zoomez pour explorer';
   if($('repere').textContent!==libelle)$('repere').textContent=libelle
 }
+/* Fratries — un seul bourgeon par personne, même en cas d'implexe.
+   Une parenté exige au moins un parent commun présent dans cette édition. */
+const familles=[],places=new Set(P.map(p=>p.id));
+for(const p of P){
+  const membres=[];
+  for(const o of p.sibs)if(!places.has(o.id)&&['pere','mere'].some(k=>o[k]===p.d[k]&&B.has(o[k]))){
+    places.add(o.id);membres.push(o)
+  }
+  if(membres.length)familles.push({p,membres})
+}
+familles.sort((a,b)=>b.membres.length-a.membres.length);
+let fratries=false,eclosion=0,bourgeons=[],survol=null;
+$('fratries').title='Afficher les frères et sœurs connus ('+familles.reduce((n,f)=>n+f.membres.length,0)+')';
+function modeFamille(actif){
+  fratries=actif;survol=null;hov=null;
+  $('directe').setAttribute('aria-pressed',!actif);
+  $('fratries').setAttribute('aria-pressed',actif);
+  if(still)eclosion=+actif
+}
+$('fratries').onclick=()=>modeFamille(true);
+$('directe').onclick=()=>modeFamille(false);
+
+/* Même espace de calcul que la maquette V2, 34 unités par génération.
+   Tester les éventails dans les interstices, sans déplacer un seul ancêtre. */
+function* placerFratries(A,v){
+  const s=34/[RING,165,180,180,190,RING][v],points=[],traits=[],noms=[],brins=[];
+  let seed=127;
+  const hasard=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  const courbe=(a,b,c,d,t)=>{const u=1-t;return u*u*u*a+3*u*u*t*b+3*u*t*t*c+t*t*t*d};
+  for(const p of P){
+    const i=p.i*S,j=(p.ch||p).i*S;
+    points.push([A[i]*s,A[i+1]*s]);
+    if(!p.ch)continue;
+    for(let k=1;k<8;k++){
+      const t=k/8;
+      const coord=h=>v===3?mix(A[j+h],A[i+h],t):courbe(A[j+h],A[i+2+h],A[i+4+h],A[i+h],t);
+      traits.push([coord(0)*s,coord(1)*s])
+    }
+  }
+  for(let q=0;q<4;q++){
+    const groupe=P.filter(p=>p.g>1&&p.q===q),lim=Math.max(...groupe.map(p=>p.g))*.45;
+    const haut=groupe.filter(p=>p.g>lim);
+    if(haut.length)noms.push([0,1].map(h=>haut.reduce((s,p)=>s+points[p.i][h],0)/haut.length))
+  }
+  function ecart(x,y,obstacles,lim){
+    let d=lim*lim;
+    for(let i=0;i<obstacles.length;i+=2){
+      const dx=x-obstacles[i],dy=y-obstacles[i+1],r=dx*dx+dy*dy;
+      if(r<d)d=r
+    }
+    return Math.sqrt(d)
+  }
+  for(const {p,membres} of familles){
+    const [x,y]=points[p.i],i=p.i*S,j=(p.ch||p).i*S;
+    const angle=Math.atan2(y,x);
+    const tangent=h=>A[i+h]-courbe(A[j+h],A[i+2+h],A[i+4+h],A[i+h],.82);
+    const inc=v===3?Math.PI:Math.atan2(tangent(1),tangent(0));
+    const axe=Math.atan2(.65*Math.sin(inc)+.35*Math.sin(angle),.65*Math.cos(inc)+.35*Math.cos(angle));
+    const debut=.005+(p.g-2)*.080+hasard()*.068+.034*(1+Math.sin(2*angle));
+    const lots=Math.ceil(membres.length/5),axes=[];
+    let index=0;
+    function voisins(liste,min){
+      const res=[];
+      for(const [a,b] of liste){const d=(a-x)**2+(b-y)**2;if(d>min*min&&d<106*106)res.push(a,b)}
+      return res
+    }
+    for(let lot=0;lot<lots;lot++){
+      const n=Math.floor(membres.length/lots)+(lot<membres.length%lots?1:0);
+      const fixes=voisins(points,.1),lignes=voisins(traits,4),phase=hasard()*.34-.17;
+      let max=-Infinity,choix,cap;
+      for(let ia=-10;ia<=10;ia++){
+        if(ia%5===0)yield;
+        const a=ia*.168+phase,signe=a<0?-1:1,dir=axe+a;
+        const dx=Math.cos(dir),dy=Math.sin(dir),bx=Math.cos(dir-signe*.20),by=Math.sin(dir-signe*.20);
+        const ax=Math.cos(axe+a*.36),ay=Math.sin(axe+a*.36);
+        const penalite=5*Math.abs(a)+axes.reduce((s,z)=>s+28*Math.max(0,1-Math.abs(a-z)/1.20),0);
+        for(const flip of [-1,1])for(const pas of [.69,.9,1.12,1.38]){
+          const essai=[];let total=0,pire=Infinity;
+          for(let k=0;k<n;k++){
+            const r=(32+k*8.6)*pas,offset=(k-(n-1)*.5)*3*flip+(k%2?1:-1)*(n>1?5.6:0);
+            const u=x+ax*r*.35,w=y+ay*r*.35,b=x+dx*r*.67-dy*(signe*4+offset*.22),c=y+dy*r*.67+dx*(signe*4+offset*.22);
+            const X=x+dx*r-by*offset,Y=y+dy*r+bx*offset;
+            essai.push([x,y,u,w,b,c,X,Y]);
+            const d=ecart(X,Y,fixes,13),e=ecart(X,Y,lignes,8);
+            let score=1.1*d+e-5*Math.max(0,10-d)-5*Math.max(0,6-e);
+            for(const t of [.4,.62,.8]){
+              const px=courbe(x,u,b,X,t),py=courbe(y,w,c,Y,t),z=ecart(px,py,fixes,7),l=ecart(px,py,lignes,4);
+              score+=.42*z+.6*l-3*Math.max(0,4-z)-2*Math.max(0,2-l)
+            }
+            for(const [nx,ny] of noms)score-=50*Math.max(0,1-((X-nx)/69)**2-((Y-ny)/21)**2);
+            total+=score;pire=Math.min(pire,score)
+          }
+          const note=.56*total/n+.44*pire-penalite-7*Math.abs(pas-1.12);
+          if(note>max){max=note;choix=essai;cap=a}
+        }
+      }
+      axes.push(cap);
+      choix.forEach((path,k)=>{
+        const [x,y,u,w,b,c,X,Y]=path;
+        points.push([X,Y]);
+        for(let l=3;l<=10;l++)traits.push([courbe(x,u,b,X,l/10),courbe(y,w,c,Y,l/10)]);
+        brins.push({p,o:membres[index++],path:path.map(z=>z/s),debut:debut+lot*.048+k*.023+hasard()*.012,duree:.155+Math.hypot(X-x,Y-y)*.0024})
+      })
+    }
+  }
+  const premier=Math.min(...brins.map(b=>b.debut)),fin=Math.max(...brins.map(b=>b.debut+b.duree));
+  for(const b of brins){b.debut=(b.debut-premier)/(fin-premier);b.duree/=fin-premier}
+  return {brins,s}
+}
+
+/* Répartir le calcul de la vue courante sur les temps libres du navigateur.
+   Une vue redimensionnée abandonne son ancien calcul. */
+function preparerFratries(){
+  const A=L[view];
+  if(A.fratries||A.attente||typeof requestIdleCallback!=='function')return;
+  A.attente=true;
+  function suite(delai){
+    A.attente=false;
+    if(A!==L[view]||A.fratries)return;
+    const calcul=A.calcul??=placerFratries(A,view);
+    const fin=performance.now()+Math.min(6,delai.timeRemaining());
+    do{
+      const etape=calcul.next();
+      if(etape.done){A.fratries=etape.value;return}
+    }while(performance.now()<fin);
+    preparerFratries()
+  }
+  requestIdleCallback(suite,{timeout:100})
+}
+function dessineFratries(dt,act,on){
+  bourgeons=[];
+  if(avantLieux||tour||morph<.8||(!fratries&&!eclosion))return;
+  const A=L[view];
+  if(!A.fratries){
+    const calcul=A.calcul??=placerFratries(A,view);
+    let etape;
+    do{etape=calcul.next()}while(!etape.done);
+    A.fratries=etape.value
+  }
+  const {brins,s}=A.fratries;
+  eclosion=still?+fratries:clamp(eclosion+dt/(fratries?4200:-2770));
+  const taille=cam.k/s,glas=view===5;
+  for(const b of brins){
+    const {p,o,path,debut,duree}=b,u=clamp((eclosion-debut)/duree);
+    const alpha=clamp((morph-.8)*5)*clamp(grow-p.g)*(act&&!on.has(p)?.22:1);
+    if(!u||!alpha)continue;
+    const k=1-(1-u)*(1-u)*(1+1.3*u),v=1-k;
+    const [x,y]=T(path[0],path[1]),[a,d]=T(path[2],path[3]),[c,h]=T(path[4],path[5]),[ex,ey]=T(path[6],path[7]);
+    const bx=v*v*x+2*v*k*a+k*k*c,by=v*v*y+2*v*k*d+k*k*h;
+    const X=v*v*v*x+3*v*v*k*a+3*v*k*k*c+k*k*k*ex,Y=v*v*v*y+3*v*v*k*d+3*v*k*k*h+k*k*k*ey;
+    g.beginPath();g.moveTo(x,y);g.bezierCurveTo(v*x+k*a,v*y+k*d,bx,by,X,Y);
+    g.strokeStyle=p.col;g.globalAlpha=alpha*.57*clamp(u*6);g.lineWidth=Math.max(.94*taille,.63);
+    if(glas){g.strokeStyle='#071a14';g.lineWidth+=1.8;g.stroke();g.lineWidth-=1.8;g.strokeStyle=p.col}
+    g.stroke();
+    const tete=clamp(u*4),q=clamp((u-.39)/.61),pulse=Math.sin(u*Math.PI)**2;
+    const r=tete*(1.15+1.95*q*q*(3-2*q))*Math.max(taille,.62),w=tete*(1.17+.28*pulse)*Math.max(taille,.68);
+    g.beginPath();g.ellipse(X,Y,r,w,Math.atan2(Y-by,X-bx)+(debut*100%2>1?.32:-.32),0,TAU);
+    if(glas){g.lineWidth=1.6;g.strokeStyle='#071a14';g.stroke()}
+    g.globalAlpha=alpha*.88;g.fillStyle=p.col;g.fill();g.globalAlpha=alpha*(.12+.54*pulse);g.fillStyle=CREAM;g.fill();
+    if(fratries&&u>.55)bourgeons.push({x:X,y:Y,r,p,o})
+  }
+  g.globalAlpha=1
+}
+
 function frame(t){
+  preparerFratries();
   const raw=t-last,dt=Math.min(50,raw);last=t;now=t;
   if(grow<99){g0=g0||t;grow=(t-g0)/210;if(grow>MAXG+3)grow=99}
   if(morph<1){morph=clamp((t-mt)/MORPH_MS);for(const p of P){const e=ease(clamp(morph*1.5-p.g*.037)),o=p.i*S;for(let j=o;j<o+S;j++)cur[j]=mix(from[j],L[view][j],e)}
@@ -593,6 +813,7 @@ function draw(t,dt){
     }}
   /* lumières qui descendent vers vous */
   if(!avantLieux)dessineBilles(dt,act,on,rz);
+  dessineFratries(dt,act,on);
   /* personnes */
   for(const p of P){const o=p.i*S,gr=clamp((grow-p.g)*1.6);T(cur[o],cur[o+1]);const x=p.x=pt[0],y=p.y=pt[1];if(!gr||x<-60||x>W+60||y<-60||y>H+60)continue;
     const hi=on.has(p),me=p==ME,r=(me?Math.max(6,15*k):clamp(12*k,1.1,13))*(hi?1.35:1)*gr,al=act&&!hi?.25:1;
@@ -633,7 +854,7 @@ function draw(t,dt){
   const lvl=rz<2.2?0:rz<5?1:rz<11?2:3,LH=16;let cnt=0;
   const cand=act?[...on,...(sel&&sel.tw?[sel.tw]:[]),...byWeight.filter(p=>!on.has(p))]:byWeight;
   const ly=p=>glass>.5&&p!=ME?p.y-p.ln.length*LH/2:p.y+(p==ME?16:clamp(12*k,3,13)+5);
-  for(const p of cand){const hi=on.has(p)||p==(sel&&sel.tw);let ok=grow>p.g+.6&&cnt<150&&p.x>-40&&p.x<W+40&&p.y>-20&&p.y<H+20&&(lvl||hi||p.head&&(p.n>6||p.g<5)||p==ME);
+  for(const p of cand){const hi=on.has(p)||p==(sel&&sel.tw);let ok=grow>p.g+.6&&cnt<150&&p.x>-40&&p.x<W+40&&p.y>-20&&p.y<H+20&&(lvl||hi||!eclosion&&p.head&&(p.n>6||p.g<5)||p==ME);
     if(ok){const lines=p==ME?[WHO]:[lvl||hi?p.name:p.sn];if(p!=ME&&p.yr&&(lvl>1||p==act))lines.push(p.yr);if(p!=ME&&!p.d.vivant&&lvl>2){if(p.pl)lines.push(p.pl);if(p.ok<2)lines.push(p.ok?'à confirmer':'hypothèse')}
       g.font='500 14px Figtree,sans-serif';let w=0;for(const l of lines)w=Math.max(w,g.measureText(l).width);
       const old=p.ln;p.ln=lines;
@@ -643,7 +864,23 @@ function draw(t,dt){
       else if(old)p.ln=old}
     p.la=still?+ok:clamp(p.la+(ok?dt:-dt)/160);
     if(p.la>0&&p.ln){const a=p.la*(act&&!hi?.3:1),y=ly(p);p.ln.forEach((l,i)=>text(l,p.x,y+12+i*LH,i&&glass<.5?'#b4c9bb':CREAM,a,(i?'400 13px':'500 14px')+' Figtree,sans-serif'))}}
-  if(far>0&&!sel&&!tour)REG.forEach(r=>{const[x,y,n,b]=r.lab;text(r.n,x,y,glass>.5?CREAM:r.c,far,branchFont);text(n+' ancêtres'+(W>=380&&n>10&&b<9e3?' depuis '+b:''),x,y+19,CREAM,far,'500 13px Figtree,sans-serif')});
+  if(far>0&&!sel&&!tour)REG.forEach(r=>{
+    const[x,y,n,b]=r.lab;
+    const reserve=r===REG[2]&&rattachementChauvin?rattachementChauvin.n-1:0;
+    const detail=reserve?' · '+reserve+' à confirmer':W>=380&&n>10&&b<9e3?' depuis '+b:'';
+    text(r.n,x,y,glass>.5?CREAM:r.c,far,branchFont);
+    text(n+' ancêtres'+detail,x,y+19,CREAM,far,'500 13px Figtree,sans-serif')
+  });
+  for(const b of bourgeons){
+    if((b.o!==survol&&rz<3)||b.x<0||b.x>W||b.y<0||b.y>H)continue;
+    const nom=nomProche(b.o),font='500 13px Figtree,system-ui';
+    g.font=font;
+    const w=g.measureText(nom).width+10,x=clamp(b.x,w/2+3,W-w/2-3),y=b.y>b.r+26?b.y-b.r-7:b.y+b.r+18;
+    if(b.o===survol||free(x-w/2,y-14,w,19)){
+      text(nom,x,y,CREAM,b.o===survol?1:act&&!on.has(b.p)?.3:.9,font);
+      targets.push({bulle:b,x,y:y-5,w,h:19})
+    }
+  }
   /* mini-carte */
   if(mm.offsetParent&&morph==1){const[a,b,c,d]=L[view].box,s=Math.min(138/(c-a),92/(d-b)),ox=75-(a+c)/2*s,oy=52-(b+d)/2*s;mm.s=[s,ox,oy];mg.setTransform(dpr,0,0,dpr,0,0);mg.clearRect(0,0,150,104);
     for(const p of P){mg.fillStyle=p.col;mg.globalAlpha=act&&!on.has(p)?.3:.9;mg.fillRect(cur[p.i*S]*s+ox-.7,cur[p.i*S+1]*s+oy-.7,1.4,1.4)}
@@ -677,7 +914,8 @@ function photograph(p){
   const note=[f.legende,f.credit].filter(Boolean).map(esc).join(' · ');
   return '<figure>'+img+(note?'<figcaption>'+note+'</figcaption>':'')+'</figure>'
 }
-function portrait(p){
+const nomProche=o=>o.prenoms+(o.nom&&o.nom[0]!='('&&!o.vivant?' '+o.nom:'');
+function portrait(p,proche){
   const d=p.d,r=rel(p);
   const family=(q,l)=>q?'<button data-i="'+q.i+'">'+l+' · '+esc(q.fn)+'</button>':'';
   const event=(label,e)=>e&&(e.date||e.lieu)?
@@ -697,6 +935,8 @@ function portrait(p){
     '<p>'+ME.proof[0]+' prouvés · '+ME.proof[1]+' à confirmer · '+ME.proof[2]+' hypothèses</p>':'';
   const trail=p==ME?'':'<p><small>'+esc(WHO)+' → '+r.join(' → ')+'</small></p>';
   return heading+'<div class="body" tabindex="0">'+photograph(p)+intro+
+    (proche?'<h3>Dans sa fratrie</h3><p class="lead">'+esc(nomProche(proche))+'</p>'+
+      (proche.vivant?'':event('Naissance',proche.naissance)+event('Décès',proche.deces)+status(proche.statut)):'')+
     (anecdote?'<h3>Anecdote familiale</h3><p class="lead">'+esc(anecdote)+'</p>':'')+
     (facts.length?story(facts[0],!anecdote):'')+
     (events?'<h3>Repères</h3>'+events:'')+
@@ -711,12 +951,13 @@ function portrait(p){
     (sources.length?'<details><summary>Sources ('+sources.length+')</summary>'+
       sources.map(s=>'<small>'+esc(s)+'</small>').join('')+'</details>':'')+'</div>'
 }
-function choose(p,go){
+function choose(p,go,proche){
+  survol=null;
   sel=p;hov=null;
   const c=$('card');c.hidden=!p;$('app').classList.toggle('reading',!!p);
   if(p){
     c.style.setProperty('--branch',p.col);
-    c.innerHTML=portrait(p);
+    c.innerHTML=portrait(p,proche);
     c.querySelector('.body').scrollTop=0;
     if(go){moved=true;grow=99;morph=1;cur.set(L[view]);wt=only(view);goTo(near(p),PERSON_MS)}
   }
@@ -743,18 +984,24 @@ function zoomBranch(q){
 const hit=(x,y)=>{
   const label=targets.find(a=>Math.abs(a.x-x)<=a.w/2&&Math.abs(a.y-y)<=a.h/2);
   if(label)return label.person||label;
+  let bulle=null,distMin=Infinity;
+  for(const b of bourgeons){
+    const d=Math.hypot(x-b.x,y-b.y);
+    if(d<=Math.max(9,b.r)&&d<distMin){distMin=d;bulle=b}
+  }
+  if(bulle&&!P.some(p=>Math.hypot(x-p.x,y-p.y)<distMin))return {bulle};
   let b=null,m=22;
   if(view==5&&morph==1){const u=(x-W/2)/cam.k+cam.x,v=(y-H/2)/cam.k+cam.y,gen=Math.round(Math.hypot(u,v)/RING),a=((Math.atan2(v,u)-Math.PI/2)/TAU+2)%1*leaves;return P.find(p=>p.g==gen&&a>=p.lo&&a<p.hi)||null}
   for(const p of P){const d=Math.hypot(x-p.x,y-p.y)-(p==ME?6:0);if(d<m){m=d;b=p}}return b};
 const pan=(dx,dy)=>{cam.x-=dx/cam.k;cam.y-=dy/cam.k};
 const pos=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
 cv.onpointerdown=e=>{pressed=hit(...pos(e));if(tour)endJourney();if(!$('lines').hidden)openLines(false);cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,pos(e));fly=null;hov=null;vel=[0,0];trav=0;dist=0;cv.classList.add('drag')};
-cv.onpointermove=e=>{const q=pos(e),o=ptr.get(e.pointerId);if(!o){if(!tour&&e.pointerType=='mouse'){const target=hit(...q);hov=!sel&&target?.i!=null?target:null;cv.style.cursor=target?'pointer':''}return}
+cv.onpointermove=e=>{const q=pos(e),o=ptr.get(e.pointerId);if(!o){if(!tour&&e.pointerType=='mouse'){const target=hit(...q);survol=target?.bulle?.o;hov=!sel&&target?.i!=null?target:null;cv.style.cursor=target?'pointer':''}return}
   const dx=q[0]-o[0],dy=q[1]-o[1];ptr.set(e.pointerId,q);trav+=Math.hypot(dx,dy);moved=true;
   if(ptr.size==1){pan(dx,dy);vel=[dx*.8,dy*.8]}
   else{const[a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);pan(dx/2,dy/2);if(dist)zoomAt(d/dist,(a[0]+b[0])/2,(a[1]+b[1])/2);dist=d;trav=99}};
-const up=e=>{if(!ptr.delete(e.pointerId))return;dist=0;if(!ptr.size)cv.classList.remove('drag');if(trav<6&&e.type=='pointerup'){vel=[0,0];if(pressed?.branch!=null)zoomBranch(pressed.branch);else choose(pressed,!!pressed)}if(still)vel=[0,0]};
-cv.onpointerup=cv.onpointercancel=up;cv.onpointerleave=()=>{if(!tour&&!ptr.size)hov=null};
+const up=e=>{if(!ptr.delete(e.pointerId))return;dist=0;if(!ptr.size)cv.classList.remove('drag');if(trav<6&&e.type=='pointerup'){vel=[0,0];if(pressed?.branch!=null)zoomBranch(pressed.branch);else if(pressed?.bulle)choose(pressed.bulle.p,true,pressed.bulle.o);else choose(pressed,!!pressed)}if(still)vel=[0,0]};
+cv.onpointerup=cv.onpointercancel=up;cv.onpointerleave=()=>{survol=null;if(!tour&&!ptr.size)hov=null};
 cv.addEventListener('wheel',e=>{e.preventDefault();if(tour)endJourney();vel=[0,0];zoomAt(Math.exp(-clamp(e.deltaY*(e.deltaMode?18:1),-120,120)*.0022),...pos(e))},{passive:false});
 cv.onkeydown=e=>{if(tour)return;const s=70/cam.k,m={ArrowLeft:[-s,0],ArrowRight:[s,0],ArrowUp:[0,-s],ArrowDown:[0,s]}[e.key];if(m){pan(-m[0]*cam.k,-m[1]*cam.k);moved=true;fly=null}else if(e.key=='+'||e.key=='=')zoomAt(1.4);else if(e.key=='-')zoomAt(1/1.4);else if(e.key=='0')goTo(fit(view));else if(e.key=='Escape')choose(null);else return;e.preventDefault()};
 mm.onclick=e=>{if(!mm.s)return;const r=mm.getBoundingClientRect(),[s,x,y]=mm.s;goTo({x:(e.clientX-r.left-x)/s,y:(e.clientY-r.top-y)/s,k:Math.max(cam.k,kfit*3)},900)};
