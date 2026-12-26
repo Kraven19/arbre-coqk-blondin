@@ -1042,6 +1042,7 @@ function portrait(p,proche){
   const anecdote=!d.vivant&&DATA.anecdotes[p.id];
   const recits=d.vivant?[]:DATA.recits.filter(r=>r[0]===p.id);
   const facts=d.vivant?[]:(d.faits||[]).filter(f=>!anecdote||!/^Elle signe « Baudoin »/.test(f.texte));
+  const vie=!d.vivant&&DATA.vies&&DATA.vies[p.id];
   const heading='<header><button id="x" aria-label="Fermer le portrait">×</button>'+
     '<div class="kicker">'+(p==ME?'Point de départ':'Génération '+p.g+' · '+esc(REG[p.q].n))+'</div>'+
     '<h2 id="person">'+esc(p.name)+'</h2><small>'+esc(d.vivant?'Dates et lieux masqués':p.yr)+'</small></header>';
@@ -1049,6 +1050,7 @@ function portrait(p,proche){
     '<p>'+ME.proof[0]+' prouvés · '+ME.proof[1]+' à confirmer · '+ME.proof[2]+' hypothèses</p>':'';
   const trail=p==ME?'':'<p><small>'+esc(WHO)+' → '+r.join(' → ')+'</small></p>';
   return heading+'<div class="body" tabindex="0">'+passages(p)+photograph(p)+intro+
+    (vie?'<h3>Sa vie</h3>'+vie.map((t,i)=>'<p'+(i?'':' class="lead"')+'>'+esc(t)+'</p>').join(''):'')+
     (anecdote?'<h3>Anecdote familiale</h3><p class="lead">'+esc(anecdote)+'</p>':'')+
     recits.map(([,titre,,,texte,source,,liens=[]])=>
       '<details><summary>'+esc(titre)+'</summary>'+texte.map(t=>'<p>'+esc(t)+'</p>').join('')+
