@@ -62,6 +62,10 @@ nav button[aria-pressed=true]{background:var(--ink);color:var(--deep)}
 #card details small{margin-bottom:10px}
 #card button{padding:0 11px;background:#12312a10;font-size:14px;margin:0 4px 4px 0}
 #card button:hover{background:#12312a22}
+#card .passages{margin:0 0 16px;padding:0 0 10px;border-bottom:1px solid #163b3024}
+#card .passages h3{margin-top:0}
+#card .passages button small{display:inline}
+#card .passages button[aria-pressed="true"]{background:#dce9dd}
 #card :focus-visible{outline-color:#194638}
 #card #x{position:absolute;right:7px;top:7px;width:44px;padding:0;margin:0;border-radius:50%;font-size:20px}
 #journey{position:absolute;left:50%;transform:translateX(-50%);bottom:var(--bottom);width:min(590px,100% - 24px);background:#071e19f5;border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 40px #04161066;overflow:hidden;text-align:center;padding:11px 8px 7px}
@@ -210,8 +214,13 @@ const add=(id,ch,sex,g,q)=>{const d=B.get(id),by=year(d.naissance),dy=year(d.dec
   if(B.has(d.mere))p.mo=add(d.mere,p,1,g+1,g==0?2:g==1?q+1:q);
   return p};
 const ME=add(DATA.racines[0],null,0,0,0),N=P.length,MAXG=Math.max(...P.map(p=>p.g)),WHO=ME.fn;
-{const seen=new Map();for(const p of P){const o=seen.get(p.id);if(o){o.tw=p;p.tw=o}else seen.set(p.id,p)}ME.uniq=seen.size-1;
- ME.proof=[2,1,0].map(k=>[...seen.values()].filter(p=>p!=ME&&p.ok==k).length)}
+const positionsParId=new Map();
+for(const p of P){
+  if(!positionsParId.has(p.id))positionsParId.set(p.id,[]);
+  positionsParId.get(p.id).push(p)
+}
+ME.uniq=positionsParId.size-1;
+ME.proof=[2,1,0].map(k=>[...positionsParId.values()].filter(([p])=>p!==ME&&p.ok===k).length);
 /* une petite branche garde assez de place pour rester lisible */
 const slot=[1,1,1,1];{const c=[0,0,0,0];for(const p of P)if(p.g>1&&!p.fa&&!p.mo)c[p.q]++;const tot=c.reduce((a,b)=>a+b);c.forEach((n,q)=>{if(n)slot[q]=Math.max(1,tot*.2/n)})}
 let leaves=0;
@@ -367,6 +376,7 @@ function layouts(){
 let view=0;try{view=clamp(+localStorage.forme||0,0,V-1)|0}catch{}
 let wt=only(view),wf=only(view),morph=1,mt=0,cam={x:0,y:0,k:.1},kfit=.1,fly=null,tour=null,vel=[0,0],sel=null,hov=null,grow=still?99:0,moved=false;
 const MORPH_MS=1900, PERSON_MS=1250, GENERATION_MS=620;
+let positionsSelection=[],cadrageCommun=false;
 const compact=()=>W<761&&H>540;
 const fit=v=>{const [a,b,c,d]=L[v].fit,small=compact(),top=small?76:v==2||v==3?74:30,bot=small?180:90,pad=small?22:45,side=!small&&(v==2||v==3)?160:0,k=Math.min((W-pad*2-side)/(c-a+80),Math.max(100,H-top-bot)/(d-b+80));
   return{x:(a+c)/2+side/2/k,y:(b+d)/2-(top-bot)/2/k,k}};
@@ -787,7 +797,8 @@ function frame(t){
 function draw(t,dt){
   if(avantLieux&&!$('recit').hidden)cadrerRecit();
   g.setTransform(dpr,0,0,dpr,0,0);g.globalAlpha=1;g.fillStyle='#0d2b24';g.fillRect(0,0,W,H);boxes=[...ui];targets=[];
-  const k=cam.k,rz=k/kfit,act=heros||hov||sel,on=new Set();for(let p=act;p;p=p.ch)on.add(p);
+  const k=cam.k,rz=k/kfit,act=heros||hov||sel,on=new Set();
+  for(const debut of [act,...positionsSelection])for(let p=debut;p;p=p.ch)on.add(p);
   const gal=wt[4],glass=wt[5],quiet=still;
   {const a=still||avantLieux?0:gal*Math.sin(t*.00016)*.22*clamp(2.2-rz)*(act||tour?0:1);spin.a=spin.a==null||avantLieux?a:spin.a+(a-spin.a)*Math.min(1,dt*.004);if(Math.abs(spin.a)<1e-4)spin.a=0;spin.c=Math.cos(spin.a);spin.s=Math.sin(spin.a)}
   g.lineCap='round';g.lineJoin='round';
@@ -832,7 +843,8 @@ function draw(t,dt){
   /* personnes */
   for(const p of P){const o=p.i*S,gr=clamp((grow-p.g)*1.6);T(cur[o],cur[o+1]);const x=p.x=pt[0],y=p.y=pt[1];if(!gr||x<-60||x>W+60||y<-60||y>H+60)continue;
     const hi=on.has(p),me=p==ME,r=(me?Math.max(6,15*k):clamp(12*k,1.1,13))*(hi?1.35:1)*gr,al=act&&!hi?.25:1;
-    if(glass>.5&&!me){if(p==sel){g.globalAlpha=1;g.lineWidth=3;g.strokeStyle='#fff';const cx=X(0),cy=Y(0),a=p.lo/leaves*TAU+Math.PI/2,b=p.hi/leaves*TAU+Math.PI/2;g.beginPath();g.arc(cx,cy,(p.g+.5)*RING*k,a,b);g.arc(cx,cy,(p.g-.5)*RING*k,b,a,true);g.closePath();g.stroke()}continue}
+    const choisi=p===sel||positionsSelection.includes(p);
+    if(glass>.5&&!me){if(choisi){g.globalAlpha=1;g.lineWidth=3;g.strokeStyle='#fff';const cx=X(0),cy=Y(0),a=p.lo/leaves*TAU+Math.PI/2,b=p.hi/leaves*TAU+Math.PI/2;g.beginPath();g.arc(cx,cy,(p.g+.5)*RING*k,a,b);g.arc(cx,cy,(p.g-.5)*RING*k,b,a,true);g.closePath();g.stroke()}continue}
     if(wt[1]>.05&&!p.fa&&!p.mo){g.fillStyle=p.col;const l=52*k*wt[1]*gr;for(let j=0;j<3;j++){const a=(p.i*1.7+j*2.1)+(quiet?0:Math.sin(t*.0013+p.i)*.16);g.beginPath();g.ellipse(x+Math.cos(a)*l*.7,y+Math.sin(a)*l*.7,l,l*.46,a,0,TAU);g.globalAlpha=(act&&!hi?.12:.62+j*.13);g.fill()}}
     if(gal>.05&&!me){const tw=quiet?1:.75+.25*Math.sin(t*.002+p.i*2.1);g.fillStyle=p.col;g.globalAlpha=al*gal*.2*tw;g.beginPath();g.arc(x,y,r*2.8+1.5,0,TAU);g.fill()}
     g.globalAlpha=al;g.beginPath();g.arc(x,y,r,0,TAU);
@@ -845,8 +857,15 @@ function draw(t,dt){
       g.beginPath();g.arc(x,y,r*.54,0,TAU);g.stroke()
     }
     if(me&&!still){const q=t/2200%1;g.globalAlpha=(1-q)*.6;g.lineWidth=1.5;g.strokeStyle=CREAM;g.beginPath();g.arc(x,y,r+q*26,0,TAU);g.stroke()}
-    if(p==sel){g.globalAlpha=1;g.lineWidth=2.5;g.strokeStyle='#fff';g.beginPath();g.arc(x,y,r+6,0,TAU);g.stroke()}}
-  if(sel&&sel.tw){const a=sel,b=sel.tw;g.globalAlpha=.78;g.strokeStyle=CREAM;g.lineWidth=1.6;g.setLineDash([4,6]);g.beginPath();g.moveTo(a.x,a.y);g.quadraticCurveTo((a.x+b.x)/2,(a.y+b.y)/2-60,b.x,b.y);g.stroke();g.setLineDash([])}
+    if(choisi){g.globalAlpha=1;g.lineWidth=2.5;g.strokeStyle='#fff';g.beginPath();g.arc(x,y,r+6,0,TAU);g.stroke()}}
+  if(positionsSelection.length>1){
+    g.globalAlpha=.72;g.strokeStyle=CREAM;g.lineWidth=1.5;g.setLineDash([4,6]);g.beginPath();
+    for(const p of positionsSelection)if(p!==sel&&[p.x,p.y,sel.x,sel.y].every(Number.isFinite)){
+      g.moveTo(sel.x,sel.y);
+      g.quadraticCurveTo((sel.x+p.x)/2,(sel.y+p.y)/2-28,p.x,p.y)
+    }
+    g.stroke();g.setLineDash([])
+  }
   if(avantLieux){
     if($('recit').hidden)dessineLieux();
     else if(heros){
@@ -858,7 +877,7 @@ function draw(t,dt){
   /* noms : le contenu change avec la distance, et rien ne se chevauche */
   const far=clamp((2.3-rz)/.8)*clamp((grow-MAXG+4)/3);
   const branchFont='400 '+(W<380?20:25)+'px "Young Serif",Georgia,serif';
-  if(far>0&&!sel&&!tour)REG.forEach((r,q)=>{let x=0,y=0,n=0,all=0,b0=9e3;r.top??=Math.max(...P.filter(p=>p.q==q).map(p=>p.g));for(const p of P)if(p.g>1&&p.q==q){if(!p.tw||p.tw.i>p.i)all++;if(p.b)b0=Math.min(b0,p.b);if(p.g>r.top*.45){x+=cur[p.i*S];y+=cur[p.i*S+1];n++}}
+  if(far>0&&!sel&&!tour)REG.forEach((r,q)=>{let x=0,y=0,n=0,all=0,b0=9e3;r.top??=Math.max(...P.filter(p=>p.q==q).map(p=>p.g));for(const p of P)if(p.g>1&&p.q==q){if(positionsParId.get(p.id)[0]===p)all++;if(p.b)b0=Math.min(b0,p.b);if(p.g>r.top*.45){x+=cur[p.i*S];y+=cur[p.i*S+1];n++}}
     T(x/n,y/n);x=pt[0];y=pt[1];r.lab=[x,y,all,b0];g.font=branchFont;
     const w=Math.max(W<380?95:150,g.measureText(r.n).width)+16;
     x=clamp(x,w/2+3,W-w/2-3);
@@ -867,9 +886,9 @@ function draw(t,dt){
     r.lab=[x,y,all,b0];r.lw=w;boxes.push([x-w/2,y-28,w,54]);
     if(far>.25)targets.push({branch:q,x,y:y-1,w,h:54})});
   const lvl=rz<2.2?0:rz<5?1:rz<11?2:3,LH=16;let cnt=0;
-  const cand=act?[...on,...(sel&&sel.tw?[sel.tw]:[]),...byWeight.filter(p=>!on.has(p))]:byWeight;
+  const cand=act?[...new Set([...positionsSelection,...on,...byWeight])]:byWeight;
   const ly=p=>glass>.5&&p!=ME?p.y-p.ln.length*LH/2:p.y+(p==ME?16:clamp(12*k,3,13)+5);
-  for(const p of cand){const hi=on.has(p)||p==(sel&&sel.tw);let ok=grow>p.g+.6&&cnt<150&&p.x>-40&&p.x<W+40&&p.y>-20&&p.y<H+20&&(lvl||hi||!eclosion&&p.head&&(p.n>6||p.g<5)||p==ME);
+  for(const p of cand){const hi=on.has(p);let ok=grow>p.g+.6&&cnt<150&&p.x>-40&&p.x<W+40&&p.y>-20&&p.y<H+20&&(lvl||hi||!eclosion&&p.head&&(p.n>6||p.g<5)||p==ME);
     if(ok){const lines=p==ME?[WHO]:[lvl||hi?p.name:p.sn];if(p!=ME&&p.yr&&(lvl>1||p==act))lines.push(p.yr);if(p!=ME&&!p.d.vivant&&lvl>2){if(p.pl)lines.push(p.pl);if(p.ok<2)lines.push(p.ok?'à confirmer':'hypothèse')}
       g.font='500 14px Figtree,sans-serif';let w=0;for(const l of lines)w=Math.max(w,g.measureText(l).width);
       const old=p.ln;p.ln=lines;
@@ -919,6 +938,17 @@ function near(p){
     }
   }
   return{x:cur[p.i*S]+(W/2-x)/k,y:cur[p.i*S+1]+(H/2-y)/k,k}
+}
+function cadrerPassages(){
+  const card=$('card').getBoundingClientRect(), tools=$('tools').getBoundingClientRect();
+  const gauche=compact()?0:card.right, droite=compact()||H<=540?W:tools.left;
+  const haut=compact()?tools.bottom:Math.max(58,$('find').getBoundingClientRect().bottom);
+  const bas=compact()?card.top:H-(H<=540?105:82);
+  const xs=positionsSelection.map(p=>cur[p.i*S]),ys=positionsSelection.map(p=>cur[p.i*S+1]);
+  const a=Math.min(...xs),b=Math.max(...xs),c=Math.min(...ys),d=Math.max(...ys);
+  const k=Math.min(near(sel).k,Math.max(36,droite-gauche-90)/(b-a+80),
+    Math.max(36,bas-haut-64)/(d-c+80));
+  return{x:(a+b)/2+(W-gauche-droite)/(2*k),y:(c+d)/2+(H-haut-bas)/(2*k),k}
 }
 const status=s=>'<span class="status '+(s=='prouve'?'':'uncertain')+'">'+
   (s=='prouve'?'Prouvé par un document':s=='hypothese'?'Hypothèse':'À confirmer')+'</span>';
@@ -981,6 +1011,29 @@ function portraitProche(p,o){
       (o.note?'<p>'+esc(o.note)+'</p>':'')+fichesGeneanet(o)+sourcesPour(o)+relevesPour(o))+
     '<button data-i="'+p.i+'">Revenir à '+esc(p.fn)+'</button></div>'
 }
+function passages(p){
+  const places=positionsParId.get(p.id);
+  if(places.length<2)return '';
+  const chemins=places.map(place=>{
+    const chemin=[];
+    for(let q=place.ch;q;q=q.ch)chemin.push(q);
+    return chemin
+  });
+  const incertain=p.ok<2||chemins.some(chemin=>chemin.some(q=>
+    !q.d.vivant&&q.ok<2&&!chemins.every(autre=>autre.includes(q))));
+  const boutons=places.map((place,i)=>{
+    const chemin=chemins[i];
+    const via=chemin.find(q=>chemins.every((autre,j)=>i===j||!autre.some(o=>o.id===q.id)))||place.ch;
+    return '<button data-i="'+place.i+'" data-passage aria-pressed="'+
+      (!cadrageCommun&&p===place)+'">Par '+esc(via.name)+
+      ' <small>· gén. '+place.g+'</small></button>'
+  }).join('');
+  return '<section class="passages"><h3>Plusieurs chemins vers la même personne</h3>'+
+    '<p>Cette personne apparaît '+places.length+' fois parce que plusieurs branches de ta famille remontent jusqu’à elle.'+
+    (incertain?' Certaines filiations de ces chemins restent à confirmer.':'')+'</p>'+
+    '<button data-i="'+p.i+'" data-ensemble aria-pressed="'+cadrageCommun+'">Voir tous les emplacements</button>'+
+    boutons+'</section>'
+}
 function portrait(p,proche){
   if(proche)return portraitProche(p,proche);
   const d=p.d,r=rel(p);
@@ -995,7 +1048,7 @@ function portrait(p,proche){
   const intro=p==ME?'<p class="lead">'+ME.uniq+' ancêtres retrouvés sur '+MAXG+' générations.</p>'+
     '<p>'+ME.proof[0]+' prouvés · '+ME.proof[1]+' à confirmer · '+ME.proof[2]+' hypothèses</p>':'';
   const trail=p==ME?'':'<p><small>'+esc(WHO)+' → '+r.join(' → ')+'</small></p>';
-  return heading+'<div class="body" tabindex="0">'+photograph(p)+intro+
+  return heading+'<div class="body" tabindex="0">'+passages(p)+photograph(p)+intro+
     (anecdote?'<h3>Anecdote familiale</h3><p class="lead">'+esc(anecdote)+'</p>':'')+
     recits.map(([,titre,,,texte,source,,liens=[]])=>
       '<details><summary>'+esc(titre)+'</summary>'+texte.map(t=>'<p>'+esc(t)+'</p>').join('')+
@@ -1013,18 +1066,21 @@ function portrait(p,proche){
       '<button data-i="'+p.i+'" data-kin="'+esc(o.id)+'">'+esc(nomProche(o))+'</button>').join(''):'')+
     (!p.fa&&!p.mo?'<p>Parents inconnus, piste à creuser.</p>':'')+
     family(p.ch,'Enfant')+family(p.fa,'Père')+family(p.mo,'Mère')+
-    (p.tw?'<button data-i="'+p.tw.i+'">Voir l’autre branche</button>':'')+
     sourcesPour(d)+relevesPour(d)+'</div>'
 }
-function choose(p,go,proche){
+function choose(p,go,proche,isoler=false){
   survol=null;
   sel=p;hov=null;
+  const places=p&&!proche?positionsParId.get(p.id):[];
+  positionsSelection=places.length>1?places:[];
+  cadrageCommun=positionsSelection.length>1&&!isoler&&!tour;
   const c=$('card');c.hidden=!p;$('app').classList.toggle('reading',!!p);
   if(p){
     c.style.setProperty('--branch',p.col);
     c.innerHTML=portrait(p,proche);
     c.querySelector('.body').scrollTop=0;
-    if(go){moved=true;grow=99;morph=1;cur.set(L[view]);wt=only(view);goTo(near(p),PERSON_MS)}
+    if(go||cadrageCommun){moved=true;grow=99;morph=1;cur.set(L[view]);wt=only(view);
+      goTo(cadrageCommun?cadrerPassages():near(p),PERSON_MS)}
   }
   rects()
 }
@@ -1032,7 +1088,11 @@ $('card').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
   if(tour)endJourney();
   if(b.id=='x'){choose(null);cv.focus()}
-  else choose(P[b.dataset.i],true,B.get(b.dataset.kin))
+  else{
+    const passage=b.hasAttribute('data-passage'),ensemble=b.hasAttribute('data-ensemble');
+    choose(P[b.dataset.i],true,B.get(b.dataset.kin),passage);
+    if(passage||ensemble)$('card').querySelector('[aria-pressed="true"]')?.focus({preventScroll:true})
+  }
 };
 
 /* ---------- gestes ---------- */
@@ -1220,8 +1280,9 @@ $('q').oninput=()=>{
     if(terms.every(t=>name.includes(t)))return 1;
     return 2
   };
-  const direct=P.filter(p=>p!=ME&&matches(p)&&!(p.tw&&p.tw.i<p.i)).map(p=>({
-    i:p.i,name:p.name,sub:[p.yr,p.pl].filter(Boolean).join(', ')
+  const direct=P.filter(p=>p!==ME&&positionsParId.get(p.id)[0]===p&&matches(p)).map(p=>({
+    i:p.i,name:p.name,sub:[p.yr,p.pl,positionsParId.get(p.id).length>1?
+      positionsParId.get(p.id).length+' emplacements':''].filter(Boolean).join(' · ')
   }));
   const list=direct.concat(KIN.filter(matches)).sort((a,b)=>rank(a)-rank(b)).slice(0,7);
   hits.innerHTML=list.map(o=>'<button data-i="'+o.i+'"'+(o.kin?' data-kin="'+esc(o.kin)+'"':'')+'>'+esc(o.name)+'<small>'+esc(o.sub)+'</small></button>').join('')||
@@ -1230,7 +1291,7 @@ $('q').oninput=()=>{
 $('q').onkeydown=e=>{if(e.key=='Enter')$('hits').querySelector('[data-i]')?.click()};
 $('hits').onclick=e=>{const b=e.target.closest('[data-i]');if(b){openLines(false);$('hits').innerHTML='';$('q').value='';$('q').blur();choose(P[b.dataset.i],1,B.get(b.dataset.kin))}};
 
-const size=()=>{W=$('app').clientWidth;H=$('app').clientHeight;dpr=Math.min(2,devicePixelRatio||1);cv.width=W*dpr;cv.height=H*dpr;mm.width=150*dpr;mm.height=104*dpr;if(!W||!H)return;layouts();if(morph==1)cur.set(L[view]);const f=fit(view);kfit=f.k;if(sel){cam=near(sel);fly=null}else if(!moved){cam=f;fly=null}rects()};
+const size=()=>{W=$('app').clientWidth;H=$('app').clientHeight;dpr=Math.min(2,devicePixelRatio||1);cv.width=W*dpr;cv.height=H*dpr;mm.width=150*dpr;mm.height=104*dpr;if(!W||!H)return;layouts();if(morph==1)cur.set(L[view]);const f=fit(view);kfit=f.k;if(sel){cam=cadrageCommun?cadrerPassages():near(sel);fly=null}else if(!moved){cam=f;fly=null}rects()};
 const panels=new ResizeObserver(rects);
 for(const id of ['card','journey','hits'])panels.observe($(id));
 const ro=new ResizeObserver(size);ro.observe($('app'));size();label();requestAnimationFrame(t=>{last=t;frame(t)});
