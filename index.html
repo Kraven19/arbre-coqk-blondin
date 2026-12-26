@@ -183,7 +183,7 @@ nav button{padding:0 6px;font-size:12px}
 <div id="tools"><canvas id="m" aria-hidden="true"></canvas>
 <button id="tour" aria-haspopup="dialog" aria-expanded="false">Remonter une lignée</button>
 <div id="z"><button id="out" aria-label="Dézoomer">−</button><button id="in" aria-label="Zoomer">+</button><button id="all" style="width:auto;font-size:15px;padding:0 12px">Tout voir</button></div></div>
-<section id="lines" role="dialog" aria-label="Choisir le nom à remonter" hidden><h2>Quel nom remonter ?</h2><button id="lx" aria-label="Fermer">×</button><input id="lq" type="search" autocomplete="off" placeholder="Filtrer les noms" aria-label="Filtrer les noms de famille"><div id="ll"></div></section>
+<section id="lines" role="dialog" aria-labelledby="lines-title" hidden><h2 id="lines-title">Quel nom remonter ?</h2><button id="lx" aria-label="Fermer">×</button><input id="lq" type="search" autocomplete="off" placeholder="Filtrer les noms" aria-label="Filtrer les noms de famille"><div id="ll"></div></section>
 <nav id="nav" aria-label="Forme de l'arbre"></nav>
 </div>
 <script>
@@ -617,15 +617,18 @@ for(const p of P){
 }
 familles.sort((a,b)=>b.membres.length-a.membres.length);
 let fratries=false,eclosion=0,bourgeons=[],survol=null;
-$('fratries').title='Afficher les frères et sœurs connus ('+familles.reduce((n,f)=>n+f.membres.length,0)+')';
+const nombreProches=familles.reduce((n,f)=>n+f.membres.length,0);
+$('fratries').textContent='Fratries · '+nombreProches;
+$('fratries').setAttribute('aria-controls','c lines');
+$('fratries').setAttribute('aria-expanded','false');
 function modeFamille(actif){
   fratries=actif;survol=null;hov=null;
   $('directe').setAttribute('aria-pressed',!actif);
   $('fratries').setAttribute('aria-pressed',actif);
   if(still)eclosion=+actif
 }
-$('fratries').onclick=()=>modeFamille(true);
-$('directe').onclick=()=>modeFamille(false);
+$('fratries').onclick=()=>{modeFamille(true);openLines(true,'fratries')};
+$('directe').onclick=()=>{if(liste==='fratries')openLines(false);modeFamille(false)};
 
 /* Même espace de calcul que la maquette V2, 34 unités par génération.
    Tester les éventails dans les interstices, sans déplacer un seul ancêtre. */
@@ -1153,11 +1156,46 @@ const named=p=>p.d.nom&&!/^[(\[]/.test(p.d.nom),LINES=[];
  for(const[k,a]of by){let end=a.reduce((x,y)=>y.g>x.g?y:x);const n=new Set(a.map(p=>p.id));while(end.fa&&!named(end.fa)){end=end.fa;n.add(end.id)}
   if(end==ME)continue;const ys=a.map(p=>p.b||year(p.d.deces)).filter(Boolean);LINES.push({k,nom:a[0].d.nom,n:n.size,g:Math.min(...a.map(p=>p.g)),end,y:ys.length?Math.min(...ys):0})}
  LINES.sort((a,b)=>a.g-b.g||b.n-a.n||a.nom.localeCompare(b.nom,'fr'))}
-const fillLines=()=>{const s=plain0($('lq').value).trim();$('ll').innerHTML=(s?'':'<button data-l="-1">Au hasard<small>Une lignée surprise</small></button>')+(LINES.map((l,i)=>l.k.includes(s)?`<button data-l="${i}">${esc(l.nom)}<small>${l.n} personne${l.n>1?'s':''}${l.y?', depuis '+l.y:''}, jusqu’à la génération ${l.end.g}</small></button>`:'').join('')||'<button disabled>Aucun nom</button>')};
-const openLines=o=>{$('lines').hidden=!o;$('tools').style.visibility=o?'hidden':'';$('tour').setAttribute('aria-expanded',o);if(o){$('q').value='';$('hits').replaceChildren();choose(null);hov=null;$('lq').value='';fillLines();$('ll').scrollTop=0;if(matchMedia('(pointer:fine)').matches)$('lq').focus()}rects()};
-$('tour').onclick=()=>openLines(true);$('lx').onclick=()=>{openLines(false);$('tour').focus()};$('lq').oninput=fillLines;
-$('lines').onkeydown=e=>{if(e.key=='Escape'){openLines(false);$('tour').focus()}else if(e.key=='Enter'&&e.target==$('lq')&&$('lq').value.trim()){e.preventDefault();$('ll').querySelector('[data-l]')?.click()}};
-$('ll').onclick=e=>{const b=e.target.closest('[data-l]');if(!b)return;const i=+b.dataset.l;openLines(false);climb((i<0?pick(LINES.filter(l=>l.end.g>2))||pick(LINES):LINES[i]).end)};
+let liste='lignees';
+const fratriesListe=familles.flatMap(({p,membres})=>membres.map(o=>({p,o,nom:nomProche(o)})))
+  .sort((a,b)=>a.nom.localeCompare(b.nom,'fr'));
+const fillLines=()=>{
+  const s=plain0($('lq').value).trim();
+  if(liste==='fratries'){
+    $('ll').innerHTML=fratriesListe.filter(({p,nom})=>plain0(nom+' '+p.name).includes(s))
+      .map(({p,o,nom})=>'<button data-kin="'+esc(o.id)+'" data-i="'+p.i+'">'+
+        esc(nom)+'<small>Fratrie de '+esc(p.name)+'</small></button>').join('')||'<p>Aucun résultat</p>';
+    return
+  }
+  $('ll').innerHTML=(s?'':'<button data-l="-1">Au hasard<small>Une lignée surprise</small></button>')+
+    (LINES.map((l,i)=>l.k.includes(s)?`<button data-l="${i}">${esc(l.nom)}<small>${l.n} personne${l.n>1?'s':''}${l.y?', depuis '+l.y:''}, jusqu’à la génération ${l.end.g}</small></button>`:'').join('')||'<button disabled>Aucun nom</button>')
+};
+const openLines=(o,mode=liste)=>{
+  liste=mode;
+  $('lines').hidden=!o;
+  $('tools').style.visibility=o?'hidden':'';
+  $('tour').setAttribute('aria-expanded',o&&mode==='lignees');
+  $('fratries').setAttribute('aria-expanded',o&&mode==='fratries');
+  if(o){
+    $('lines-title').textContent=mode==='fratries'?'Frères et sœurs':'Quel nom remonter ?';
+    $('lq').setAttribute('aria-label',mode==='fratries'?'Filtrer les fratries':'Filtrer les noms de famille');
+    $('q').value='';$('hits').replaceChildren();choose(null);hov=null;$('lq').value='';
+    fillLines();$('ll').scrollTop=0;
+    if(matchMedia('(pointer:fine)').matches)$('lq').focus()
+  }
+  rects()
+};
+const fermerListe=()=>{openLines(false);$(liste==='fratries'?'fratries':'tour').focus()};
+$('tour').onclick=()=>openLines(true,'lignees');$('lx').onclick=fermerListe;$('lq').oninput=fillLines;
+$('lines').onkeydown=e=>{if(e.key==='Escape'){fermerListe()}else if(e.key==='Enter'&&e.target==$('lq')&&$('lq').value.trim()){e.preventDefault();$('ll').querySelector('button:not(:disabled)')?.click()}};
+$('ll').onclick=e=>{
+  const b=e.target.closest('button');
+  if(!b)return;
+  openLines(false);
+  if(b.dataset.kin){choose(P[b.dataset.i],true,B.get(b.dataset.kin));return}
+  const i=+b.dataset.l;
+  climb((i<0?pick(LINES.filter(l=>l.end.g>2))||pick(LINES):LINES[i]).end)
+};
 $('nav').innerHTML=VIEWS.map((v,i)=>`<button data-v="${i}">${v.t}</button>`).join('');
 $('nav').onclick=e=>{const b=e.target.closest('button');if(b){openLines(false);b.scrollIntoView({inline:'center',block:'nearest'});choose(null);show(+b.dataset.v)}};
 $('q').oninput=()=>{
