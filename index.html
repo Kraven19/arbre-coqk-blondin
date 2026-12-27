@@ -631,15 +631,16 @@ familles.sort((a,b)=>b.membres.length-a.membres.length);
 let fratries=false,eclosion=0,bourgeons=[],survol=null;
 const nombreProches=familles.reduce((n,f)=>n+f.membres.length,0);
 $('fratries').textContent='Fratries · '+nombreProches;
-$('fratries').setAttribute('aria-controls','c lines');
-$('fratries').setAttribute('aria-expanded','false');
+$('fratries').setAttribute('aria-controls','c');
+
 function modeFamille(actif){
   fratries=actif;survol=null;hov=null;
   $('directe').setAttribute('aria-pressed',!actif);
   $('fratries').setAttribute('aria-pressed',actif);
   if(still)eclosion=+actif
 }
-$('fratries').onclick=()=>{modeFamille(true);openLines(true,'fratries')};
+// La liste ne s'ouvre plus : elle cachait l'éclosion. La recherche trouve toujours un frère ou une sœur.
+$('fratries').onclick=()=>{openLines(false);modeFamille(true)};
 $('directe').onclick=()=>{if(liste==='fratries')openLines(false);modeFamille(false)};
 
 /* Même espace de calcul que la maquette V2, 34 unités par génération.
@@ -974,8 +975,34 @@ function photograph(p){
   return '<figure>'+img+(note?'<figcaption>'+note+'</figcaption>':'')+'</figure>'
 }
 const nomProche=o=>o.prenoms+(o.nom&&o.nom[0]!='('&&!o.vivant?' '+o.nom:'');
+function dateFiche(date){
+  if(!date)return '';
+  const repere=(r,g)=>esc(r)+' · calendrier révolutionnaire'+(g?'<small>'+esc(g)+' · calendrier grégorien</small>':'');
+  const paire=date.match(/^(.+?) \(([^()]*)\)$/);
+  const an=/\ban (?:XIV|X?I{1,3}|IV|VI{0,3}|IX|X)$/i;
+  if(paire&&an.test(paire[2]))return repere(paire[2],paire[1]);
+  if(paire&&an.test(paire[1]))return repere(paire[1],paire[2]);
+  if(an.test(date))return repere(date,'');
+  // Équivalence calculée seulement pour un jour précis, sans déduire le calendrier de la source.
+  const m=date.match(/^(\d{1,2})(?:er)? ([a-zéû]+) (179[3-9]|180[0-5])$/i);
+  if(!m)return esc(date);
+  const mois='janvier février mars avril mai juin juillet août septembre octobre novembre décembre'.split(' ').indexOf(m[2].toLowerCase());
+  const jour=Date.UTC(+m[3],mois,+m[1]);
+  if(mois<0||new Date(jour).getUTCMonth()!==mois||jour<Date.UTC(1793,9,5))return esc(date);
+  let reste=(jour-Date.UTC(1792,8,22))/86400000,annee=1;
+  while(true){
+    const duree=[3,7,11].includes(annee)?366:365;
+    if(reste<duree)break;
+    reste-=duree;annee++;
+  }
+  const numero='I II III IV V VI VII VIII IX X XI XII XIII XIV'.split(' ')[annee-1];
+  const noms='vendémiaire brumaire frimaire nivôse pluviôse ventôse germinal floréal prairial messidor thermidor fructidor'.split(' ');
+  const j=reste%30+1;
+  const r=(j===1?'1er':j)+' '+(noms[Math.floor(reste/30)]||'jour complémentaire')+' an '+numero;
+  return esc(date)+'<small>'+esc(r)+' · équivalent dans le calendrier révolutionnaire</small>';
+}
 const event=(label,e)=>e&&(e.date||e.lieu)?
-  '<div class="event"><b>'+label+'</b> '+esc(e.date)+'<small>'+esc(e.lieu)+'</small></div>':'';
+  '<div class="event"><b>'+label+'</b> '+dateFiche(e.date)+'<small>'+esc(e.lieu)+'</small></div>':'';
 const events=d=>d.vivant?'':event('Naissance',d.naissance)+
   (d.mariages||[]).map(o=>event('Mariage',o)).join('')+event('Décès',d.deces);
 const story=(f,lead=false)=>'<p class="'+(lead?'lead':'')+'">'+esc(f.texte)+
