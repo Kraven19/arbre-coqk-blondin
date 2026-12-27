@@ -1108,8 +1108,8 @@ function zoneLibre(){
   return{g:20,d:ouvert&&!etroit?f.offsetLeft-20:W-20,h:etroit?(vueLieux==='carte'?172:120):H<560?70:104,b:ouvert&&etroit&&!listeOuverte?Math.max(f.offsetTop-14,H*.54):H-(etroit?136:84)}
 }
 // Limites du fond guadeloupéen, y compris les Saintes, la Désirade et Marie-Galante.
-function cadreIles(pts){
-  if(W>760||!outremer)return pts;
+function cadreIles(pts,ordi){
+  if(W>760&&!ordi||!outremer)return pts;
   const [ouest,nord]=medaillon(-61.84,16.55),[est,sud]=medaillon(-60.97,15.8);
   if(!pts.some(([x,y])=>x>=ouest&&x<=est&&y>=nord&&y<=sud))return pts;
   const complet=[...pts,[ouest,nord],[est,sud]];
@@ -1136,7 +1136,7 @@ function cadreCarte(ms){
       const voisins=l.filter(v=>Math.hypot((v.lon-c.lon)*CL,v.lat-c.lat)<.38);
       if(voisins.length>groupe.length)groupe=voisins
     }
-    if(new Set(groupe).size>1){cadrer(groupe.map(surCarte),ms,kRef*150);return}
+    if(new Set(groupe).size>1){cadrer(cadreIles(groupe.map(surCarte),true),ms,kRef*150);return}
   }
   if(pts.some(a=>a[0]<COINS[1][0]))pts.push(...COINS,monde(4,50));
   if(pts.some(a=>a[1]>-14))pts.push(monde(0,7));
@@ -1601,7 +1601,12 @@ $('explorer').onclick=()=>{
 };
 function cadrerChoix(ms){
   if(vueLieux==='carte'){
-    if(trajetChoisi)cadrer(trajetChoisi.etapes.map(e=>surCarte(e.c)),ms,kRef*70);
+    if(trajetChoisi){
+      // Sur ordinateur, un trajet assez long garde l’archipel entier ; un trajet court reste zoomé.
+      const pts=trajetChoisi.etapes.map(e=>surCarte(e.c)),xs=pts.map(q=>q[0]),ys=pts.map(q=>q[1]);
+      const long=Math.hypot(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys))>(medaillon(-60.97,0)[0]-medaillon(-61.84,0)[0])*.25;
+      cadrer(cadreIles(pts,long),ms,kRef*70)
+    }
     else if(lieuChoisi){const [a,b]=surCarte(lieuChoisi),q=Math.max(vc.k,kRef*(lieuChoisi.zone==='Guadeloupe'?22:9));cadrer([[a,b]],ms,Math.min(q,kRef*60))}
     return
   }
@@ -2512,4 +2517,37 @@ const panels=new ResizeObserver(rects);
 for(const id of ['card','journey','hits'])panels.observe($(id));
 const ro=new ResizeObserver(size);ro.observe($('app'));size();label();requestAnimationFrame(t=>{last=t;frame(t)});
 }
+</script>
+<script>
+/* Page en ligne : prendre seule la dernière version publiée, sans interrompre une lecture. */
+if(/^https?:$/.test(location.protocol))(()=>{
+  const CALME=5*60e3,ici=Date.parse(document.lastModified);
+  let neuve=0,geste=0,absent=0,controle=0;
+  const essai=()=>{try{return JSON.parse(sessionStorage.maj||'[]')}catch{return []}};
+  const recharger=()=>{
+    // Une même version n'est redemandée qu'après dix minutes : jamais de rechargement en boucle.
+    const [version,quand]=essai();
+    if(!neuve||version===neuve&&Date.now()-quand<6e5)return;
+    try{sessionStorage.maj=JSON.stringify([neuve,Date.now()])}catch{return}
+    location.reload()
+  };
+  const voir=async()=>{
+    if(Date.now()-controle>3e4){
+      controle=Date.now();
+      try{
+        const r=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}),d=Date.parse(r.headers.get('last-modified'));
+        if(r.ok&&d>ici+1e3)neuve=d
+      }catch{}
+    }
+    if(neuve&&(document.hidden||Date.now()-geste>CALME))recharger()
+  };
+  for(const e of ['pointerdown','keydown','wheel','touchmove','scroll'])addEventListener(e,()=>geste=Date.now(),{capture:true,passive:true});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){absent=Date.now();if(neuve)recharger();return}
+    if(absent&&Date.now()-absent>CALME)geste=0;
+    voir()
+  });
+  setInterval(voir,CALME);
+  voir()
+})();
 </script>
