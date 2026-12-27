@@ -538,68 +538,9 @@ ME.proof=[2,1,0].map(k=>P.filter(p=>p!==ME&&p.ok===k).length);
 const slot=[1,1,1,1];{const c=[0,0,0,0];for(const p of P)if(p.g>1&&!ancetreParId.has(p.d.pere)&&!ancetreParId.has(p.d.mere))c[p.q]++;const tot=c.reduce((a,b)=>a+b);c.forEach((n,q)=>{if(n)slot[q]=Math.max(1,tot*.2/n)})}
 let leaves=0;
 const measure=p=>{p.n=1;p.lo=leaves;const kids=[p.fa,p.mo].filter(Boolean);
-  if(p.inverse)kids.reverse();for(const k of kids)measure(k);
+  if(p.fa)measure(p.fa);if(p.mo)measure(p.mo);
   if(!kids.length){const w=p.g>1?slot[p.q]:1;p.u=leaves+w/2-.5;leaves+=w}else{p.u=kids.reduce((s,k)=>s+k.u,0)/kids.length;for(const k of kids)p.n+=k.n}p.hi=leaves};
-// Un carrefour ne réunit que les parents ayant exactement les mêmes enfants
-// dans l'ascendance. Une demi-fratrie garde donc son propre raccord.
-const jonctions=[];
-for(const p of P)if(p.enfants.length>1){
-  const cle=p.enfants.map(e=>e.i).sort((a,b)=>a-b).join('/');
-  let j=jonctions.find(a=>a.cle===cle);
-  if(!j){j={cle,parents:[],enfants:p.enfants};jonctions.push(j)}
-  j.parents.push(p);p.jonction=j
-}
-// Seuls les rameaux situés entre les deux chemins peuvent pivoter.
-// Le sens père/mère dans les fiches et les quatre grandes régions sont conservés.
-const pivots=new Set();
-for(const j of jonctions){
-  const visites=new Map();
-  for(const e of j.enfants)for(let p=e;p;p=p.ch)visites.set(p,(visites.get(p)||0)+1);
-  for(const [p,n] of visites)if(p.g>=2&&n<j.enfants.length)pivots.add(p)
-}
-function rapprocher(candidats,champ,placer,abscisses){
-  placer();
-  if(!candidats.length)return;
-  const cout=()=>{
-    let total=0;
-    for(const j of jonctions)for(const e of j.enfants)for(const p of j.parents){
-      const ecarts=abscisses(e),autres=abscisses(p);
-      for(let i=0;i<ecarts.length;i++){
-        const d=Math.abs(ecarts[i]-autres[i]);total+=d*(1+.04*d)/j.parents.length
-      }
-    }
-    return total
-  };
-  let meilleur=cout(),choix=candidats.map(()=>false),graine=239;
-  // Essayer aussi des retournements groupés quand plusieurs jonctions
-  // se contraignent mutuellement. Même ordre à chaque ouverture.
-  for(let depart=0;depart<(jonctions.length>3?12:1);depart++){
-    for(const p of candidats)p[champ]=depart>0&&(graine=Math.imul(1664525,graine)+1013904223>>>0)<2147483648;
-    placer();let score=cout();
-    for(let tour=0;tour<6;tour++){
-      let mieux=false;
-      for(const p of candidats){
-        p[champ]=!p[champ];placer();
-        const essai=cout();
-        if(essai<score-1e-6){score=essai;mieux=true}else p[champ]=!p[champ]
-      }
-      if(!mieux)break
-    }
-    if(score<meilleur){meilleur=score;choix=candidats.map(p=>p[champ])}
-  }
-  candidats.forEach((p,i)=>p[champ]=choix[i]);
-  placer()
-}
-const fourches=[...pivots].filter(p=>p.fa&&p.mo),mesurer=()=>{leaves=0;measure(ME)};
-// Dans la galaxie chaque génération tourne de 0,27 radian sur un bras de 1,12.
-mesurer();
-const largeurBras=REG.map((_,q)=>{
-  const u=P.filter(p=>p.g>=2&&p.q===q).map(p=>p.u);
-  return Math.max(...u)-Math.min(...u)||1
-});
-rapprocher(fourches,'inverse',mesurer,p=>[p.u+.27/1.12*largeurBras[p.q]*p.g]);
-for(const p of P)p.uGalaxie=p.u;
-rapprocher(fourches,'inverse',mesurer,p=>[p.u,(p.lo+p.hi)/2]);
+measure(ME);
 P.forEach(p=>{p.col=p.g<2?CREAM:REG[p.q].c;p.head=!p.ch||p.sex==1;p.la=0;
   p.key=[p.name,p.pl,p.yr,...(p.d.variantes||[]),...(p.d.faits||[]).map(f=>f.texte)].join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()});
 /* une très grande branche suit un dégradé continu d'un bord à l'autre, dans sa famille de couleur */
@@ -717,51 +658,16 @@ if(B.has('daniel')&&B.has('mohammed')&&B.has('abel_bellamy')){
   }
 }
 const metroRow=[];
-function placerMetro(){const chain=h=>{const c=[];for(let p=h;p;p=p.fa)c.push(p);let up=0,dn=0,side=h.q%2;const put=[];
-  for(let i=c.length-1;i>=0;i--){const m=c[i].mo;if(!m)continue;const b=chain(m),bas=!!side!==!!c[i].inverseMetro;
-    if(bas){put.push([b,dn+1+b.up]);dn+=1+b.up+b.dn}else{put.push([b,-(up+1+b.dn)]);up+=1+b.up+b.dn}side=!side}
+{const chain=h=>{const c=[];for(let p=h;p;p=p.fa)c.push(p);let up=0,dn=0,side=h.q%2;const put=[];
+  for(let i=c.length-1;i>=0;i--){const m=c[i].mo;if(!m)continue;const b=chain(m);
+    if(side){put.push([b,dn+1+b.up]);dn+=1+b.up+b.dn}else{put.push([b,-(up+1+b.dn)]);up+=1+b.up+b.dn}side=!side}
   return{up,dn,put,c}};
  const lay=(b,y)=>{b.c.forEach(p=>metroRow[p.i]=y);b.put.forEach(([k,o])=>lay(k,y+o))};lay(chain(ME),0)}
-rapprocher([...pivots].filter(p=>p.mo),'inverseMetro',placerMetro,p=>[metroRow[p.i]]);
-// Position de la correspondance dans l'espace libre entre les deux lignées.
-// Tester aussi les segments pour ne pas dessiner de faux arrêts sur le trajet.
-function placerJonctions(xy,v){
-  const occupes=xy.slice();
-  for(const j of jonctions){
-    const bouts=[...j.parents,...j.enfants],points=bouts.map(p=>xy[p.i]);
-    const milieu=liste=>[0,1].map(h=>liste.reduce((s,p)=>s+xy[p.i][h],0)/liste.length);
-    const [a,b]=milieu(j.parents),[c,d]=milieu(j.enfants);
-    const xs=points.map(q=>q[0]),ys=points.map(q=>q[1]);
-    const gauche=Math.min(...xs)-80,droite=Math.max(...xs)+80,haut=Math.min(...ys)-80,bas=Math.max(...ys)+80;
-    const voisins=occupes.filter(([x,y])=>x>=gauche&&x<=droite&&y>=haut&&y<=bas);
-    let meilleur=Infinity,position;
-    for(const t of [.5,.36,.64])for(const dx of [0,-38,38])for(const dy of [0,-38,38]){
-      const x=mix(a,c,t)+dx,y=mix(b,d,t)+dy;
-      let cout=.16*Math.hypot(dx,dy)+Math.abs(.5-t)*32;
-      for(const [u,w] of points)cout+=Math.hypot(u-x,w-y);
-      if(cout>=meilleur)continue;
-      for(const point of voisins){
-        const [u,w]=point;
-        cout+=Math.max(0,40-Math.hypot(u-x,w-y))*18;
-        if(cout>=meilleur)break;
-        if(points.includes(point))continue;
-        for(const [r,s] of points){
-          const h=r-x,k=s-y;
-          if(u<Math.min(x,r)-14||u>Math.max(x,r)+14||w<Math.min(y,s)-14||w>Math.max(y,s)+14)continue;
-          const f=clamp(((u-x)*h+(w-y)*k)/(h*h+k*k||1));
-          cout+=Math.max(0,14-Math.hypot(u-x-h*f,w-y-k*f))*6
-        }
-      }
-      if(cout<meilleur){meilleur=cout;position=[x,y]}
-    }
-    (j.positions??=[])[v]=position;occupes.push(position)
-  }
-}
 function layouts(){
   const asp=clamp(W/Math.max(200,H-210),.55,2.1),pol=(a,r)=>[Math.cos(a)*r,Math.sin(a)*r],hgt=leaves*30;
   const mid=p=>(p.lo+p.hi)/2/leaves*TAU+Math.PI/2;
-  const span=REG.map((_,q)=>{const a=P.filter(p=>p.g>1&&p.q==q).map(p=>p.uGalaxie);return[Math.min(...a),Math.max(...a)]});
-  const arm=p=>{if(p.g<2)return p.g?(p.sex?0:Math.PI)+.2:0;const[a,b]=span[p.q];return[2.5,3.9,-.65,.75][p.q]+((p.uGalaxie-a)/(b-a||1)-.5)*1.12*Math.min(1,.35+p.g*.09)+p.g*.27};
+  const span=REG.map((_,q)=>{const a=P.filter(p=>p.g>1&&p.q==q).map(p=>p.u);return[Math.min(...a),Math.max(...a)]});
+  const arm=p=>{if(p.g<2)return p.g?(p.sex?0:Math.PI)+.2:0;const[a,b]=span[p.q];return[2.5,3.9,-.65,.75][p.q]+((p.u-a)/(b-a||1)-.5)*1.12*Math.min(1,.35+p.g*.09)+p.g*.27};
   L=VIEWS.map((_,v)=>{const A=new Float32Array(N*S),xy=[];
     const ang=p=>v==1?mix(-Math.PI*1.06,Math.PI*.06,ramure[p.i]):v==5?mid(p):v==4?arm(p):cercle[p.i]*TAU+Math.PI/2;
     const rad=p=>v==1?(p.g?170+p.g*165+((p.i*37)%90-45):0):v==4?(p.g?110+p.g*190+((p.i*53)%110-55):0):p.g*RING;
@@ -777,7 +683,6 @@ function layouts(){
       if(v==4){const r0=rad(p.ch),r1=rad(p),a0=p.g==1?ang(p):ang(p.ch),a1=ang(p);a=pol(mix(a0,a1,.2),mix(r0,r1,.4));b=pol(mix(a0,a1,.8),mix(r0,r1,.7));w=1.5+Math.sqrt(p.n)*.9}}
       A.set([x,y,...a,...b,x,y,w],p.i*S)});
     let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;P.forEach(p=>{const[x,y]=xy[p.i];x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)});
-    placerJonctions(xy,v);
     A.box=[x0,y0,x1,y1];A.fit=v==5?[x0-100,y0-100,x1+100,y1+100]:A.box;return A})}
 
 /* ---------- caméra ---------- */
@@ -815,11 +720,6 @@ const T=(x,y)=>{
   pt[0]=X(x);pt[1]=Y(y);
   return pt};
 const at=(i,t)=>{const o=i*S,c=P[i].ch.i*S,w=wt[3],x0=cur[c],y0=cur[c+1],ax=cur[o+2],ay=cur[o+3],bx=cur[o+4],by=cur[o+5],ex=cur[o+6],ey=cur[o+7];let x=0,y=0;
-  if(P[i].jonction){
-    const {x,y}=P[i].jonction;
-    const a=Math.hypot(x-x0,y-y0),b=Math.hypot(ex-x,ey-y),l=t*(a+b);
-    return l<a?T(mix(x0,x,l/a),mix(y0,y,l/a)):T(mix(x,ex,(l-a)/(b||1)),mix(y,ey,(l-a)/(b||1)))
-  }
   if(w<1){const m=1-t,a=m*m*m,b=3*m*m*t,d=3*m*t*t,e=t*t*t;x=(a*x0+b*ax+d*bx+e*ex)*(1-w);y=(a*y0+b*ay+d*by+e*ey)*(1-w)}
   if(w>0){const l=Math.hypot(ax-x0,ay-y0),m=Math.hypot(bx-ax,by-ay),n=Math.hypot(ex-bx,ey-by);let s=t*(l+m+n),q;
     if(s<=l){q=l?s/l:0;x+=w*mix(x0,ax,q);y+=w*mix(y0,ay,q)}else if(s<=l+m){q=m?(s-l)/m:0;x+=w*mix(ax,bx,q);y+=w*mix(ay,by,q)}else{q=n?(s-l-m)/n:0;x+=w*mix(bx,ex,q);y+=w*mix(by,ey,q)}}
@@ -2207,7 +2107,7 @@ function draw(t,dt){
       reflet.addColorStop(0,CREAM+'00');reflet.addColorStop(.5,CREAM);reflet.addColorStop(1,CREAM+'00')
     }
   }
-  if(glass<1)for(let z=0;z<2;z++)for(const p of byWeight){if(p.jonction||!p.ch||on.has(p)!=!!z)continue;const o=p.i*S,c=p.ch.i*S,gr=clamp(grow-p.g+1);if(!gr)continue;
+  if(glass<1)for(let z=0;z<2;z++)for(const p of byWeight){if(!p.ch||on.has(p)!=!!z)continue;const o=p.i*S,c=p.ch.i*S,gr=clamp(grow-p.g+1);if(!gr)continue;
     T(cur[c],cur[c+1]);const x0=pt[0],y0=pt[1];T(cur[o+6],cur[o+7]);const x3=pt[0],y3=pt[1],M=60+300*k;
     if(Math.max(x0,x3)<-M||Math.min(x0,x3)>W+M||Math.max(y0,y3)<-M||Math.min(y0,y3)>H+M)continue;
     g.strokeStyle=p.col;g.globalAlpha=(act&&!z?.16:(gal>.5&&!z?.6:.95)*(z||p.ok==2?1:p.ok?.8:.58))*(1-glass);g.lineWidth=Math.max(z?2.6:.7+wt[3]*.9,cur[o+8]*k);g.beginPath();
@@ -2220,34 +2120,26 @@ function draw(t,dt){
     if(reflet&&z){
       g.globalAlpha=.27;g.strokeStyle=reflet;g.lineWidth=clamp(g.lineWidth*.23,1,2.4);g.stroke()
     }}
-  // Chaque branche conserve sa couleur jusqu'au point partagé.
-  // Aucun point n'est créé par une simple intersection géométrique.
-  for(const j of jonctions){
-    j.x=j.y=0;
-    for(let v=0;v<V;v++){j.x+=wt[v]*j.positions[v][0];j.y+=wt[v]*j.positions[v][1]}
-    const gr=clamp(grow-Math.min(...j.parents.map(p=>p.g))+1);
-    j.alpha=0;if(!gr)continue;
-    T(j.x,j.y);const x=j.sx=pt[0],y=j.sy=pt[1];
-    const actif=j.parents.some(p=>on.has(p))||j.enfants.includes(act);
-    j.alpha=gr*(act&&!actif?.18:1);
-    j.r=clamp(k*7,2.4,6)*(actif?1.12:1);
-    for(const p of [...j.parents,...j.enfants]){
-      const i=p.i*S,f=clamp(grow-p.g+1);if(!f)continue;
-      T(cur[i],cur[i+1]);
-      const doute=pistesVisibles&&!tour&&!avantLieux&&j.parents.some(a=>j.enfants.some(e=>
-        (p===a||p===e)&&raccords.has(e.id+'|'+a.id)));
-      g.globalAlpha=j.alpha*f*(actif?1:.8);
-      g.lineWidth=clamp(k*(wt[3]*5+4),actif?2.6:1,7);
-      g.beginPath();g.moveTo(x,y);g.lineTo(pt[0],pt[1]);
-      if(glass>.5){g.strokeStyle='#0d2b24';g.lineWidth+=2;g.stroke();g.lineWidth-=2}
-      if(doute)g.setLineDash([5,4]);
-      g.strokeStyle=doute?'#ffcf79':p.col;g.stroke();
-      if(doute)g.setLineDash([])
-    }
-  }
-  for(const j of jonctions)if(j.alpha){
-    g.globalAlpha=j.alpha;g.beginPath();g.arc(j.sx,j.sy,j.r,0,TAU);
-    g.fillStyle=CREAM;g.fill();g.lineWidth=clamp(j.r*.36,1,2);g.strokeStyle='#0d2b24';g.stroke()
+  // Raccord discret, sous les points. Les deux parents empruntent un même tronc.
+  for(const {parent:p,enfant:e} of liensSecondaires){
+    const gr=clamp(grow-Math.max(p.g,e.g)+1);if(!gr)continue;
+    const i=p.i*S,j=e.i*S,hi=on.has(p)||act===e;
+    T(cur[j],cur[j+1]);const x=pt[0],y=pt[1];
+    T(cur[i],cur[i+1]);const u=pt[0],v=pt[1];
+    const autres=liensSecondaires.filter(l=>l.enfant===e);
+    let a=0,b=0;
+    for(const l of autres){const o=l.parent.i*S;T(cur[o],cur[o+1]);a+=pt[0];b+=pt[1]}
+    a/=autres.length;b/=autres.length;
+    const m=mix(x,a,.86),n=mix(y,b,.86);
+    g.strokeStyle=glass>.5?CREAM:e.col;g.globalAlpha=gr*(hi?.94:act?.1:.46);
+    g.lineWidth=hi?2.6:clamp(k*3,.85,2);
+    g.beginPath();
+    if(autres[0].parent===p){
+      g.moveTo(x,y);
+      if(wt[3]===1)g.lineTo(m,y),g.lineTo(m,n);
+      else g.bezierCurveTo(x+(m-x)*.35+(n-y)*.09,y+(n-y)*.35-(m-x)*.09,m,n,m,n)
+    }else g.moveTo(m,n);
+    g.lineTo(u,v);g.stroke()
   }
   /* lumières qui descendent vers vous */
   if(!avantLieux)dessineBilles(dt,act,on,rz);
