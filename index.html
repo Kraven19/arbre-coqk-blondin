@@ -307,7 +307,6 @@ function positionsRadiales(vivant){
 const cercle=positionsRadiales(false),ramure=positionsRadiales(true);
 // Seul le rameau de Daniel se retourne pour ouvrir les branches alliées à gauche.
 const pivotChauvin=P.find(p=>p.id==='daniel'&&p.q===2&&p.fa?.id==='louis_chauvin');
-const rattachementChauvin=P.find(p=>p.id==='marguerite_chauvin'&&p.fa?.id==='mc_2');
 const bordDaniel=[];
 if(pivotChauvin){
   const mesurerRameau=p=>{
@@ -916,8 +915,7 @@ function draw(t,dt){
     if(p.la>0&&p.ln){const a=p.la*(act&&!on.has(p)?.3:1),y=ly(p);p.ln.forEach((l,i)=>text(l,p.x,y+12+i*LH,i&&glass<.5?'#b4c9bb':CREAM,a,(i?'400 13px':'500 14px')+' Figtree,sans-serif'))}}
   if(far>0&&!sel&&!tour)REG.forEach(r=>{
     const[x,y,n,b]=r.lab;
-    const reserve=r===REG[2]&&rattachementChauvin?rattachementChauvin.n-1:0;
-    const detail=reserve?' · '+reserve+' à confirmer':W>=380&&n>10&&b<9e3?' depuis '+b:'';
+    const detail=W>=380&&n>10&&b<9e3?' depuis '+b:'';
     text(r.n,x,y,glass>.5?CREAM:r.c,far,branchFont);
     text(n+' ancêtres'+detail,x,y+19,CREAM,far,'500 13px Figtree,sans-serif')
   });
