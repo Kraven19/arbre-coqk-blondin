@@ -662,6 +662,46 @@ if(B.has('daniel')&&B.has('mohammed')&&B.has('abel_bellamy')){
     cercle[p.i]+=shift*taper/360;
   }
 }
+
+// Espacer une rangée sans jamais échanger deux noms.
+function repartir(ligne,pas,bas,haut){
+  if(!ligne.length)return;
+  pas=Math.min(pas,(haut-bas)/Math.max(1,ligne.length-1));
+  const blocs=[];
+  ligne.forEach((q,i)=>{
+    const b={debut:i,n:1,s:q.cible-i*pas};
+    while(blocs.length&&blocs.at(-1).s/blocs.at(-1).n>b.s/b.n){
+      const a=blocs.pop();b.debut=a.debut;b.n+=a.n;b.s+=a.s
+    }
+    blocs.push(b)
+  });
+  for(const b of blocs)for(let i=b.debut;i<b.debut+b.n;i++)
+    ligne[i].angle=clamp(b.s/b.n,bas,haut-(ligne.length-1)*pas)+i*pas
+}
+if(B.has('abel_bellamy')&&B.has('gelinaud_ma')){
+  const rangs=Array.from({length:MAXG+1},(_,g)=>P.filter(p=>p.q===3&&p.g===g).sort((a,b)=>a.u-b.u));
+  const deg=p=>90+360*cercle[p.i],initial=P.map(deg);
+  for(let tour=0;tour<30;tour++)for(let n=3;n<=MAXG;n++){
+    const g=tour%2?MAXG+3-n:n;
+    const ligne=rangs[g].map(p=>{
+      const parents=[p.fa,p.mo].filter(Boolean);
+      const cible=(.09*initial[p.i]+deg(p.ch)+parents.reduce((s,q)=>s+deg(q),0))/(1.09+parents.length);
+      return {p,cible}
+    });
+    const limite=Math.max(([0,0,0,0,0,0,369,365,360,371,376][g]||332),...P.filter(p=>p.q===2&&p.g===g).map(p=>deg(p)+6));
+    const fin=Math.min(512,...P.filter(p=>p.q<2&&p.g===g).map(p=>deg(p)+352));
+    // Au bord du secteur, les familles qui se prolongent ont besoin de deux sorties.
+    const extra=g===8?1.55:g===7?1.7:0;
+    let marge=0;
+    for(const o of ligne){
+      if(o.p.fa&&o.p.mo&&marge<12)marge+=extra;
+      o.marge=marge;o.cible-=marge
+    }
+    repartir(ligne,Math.min(11,Math.max(86,162-9*g)*180/(Math.PI*g*RING)),limite,fin-marge);
+    for(const o of ligne)o.angle+=o.marge;
+    for(const a of ligne)cercle[a.p.i]=(a.angle-90)/360
+  }
+}
 const metroRow=[];
 {const chain=h=>{const c=[];for(let p=h;p;p=p.fa)c.push(p);let up=0,dn=0,side=h.q%2;const put=[];
   for(let i=c.length-1;i>=0;i--){const m=c[i].mo;if(!m)continue;const b=chain(m);
@@ -679,13 +719,15 @@ function layouts(){
     P.forEach(p=>{xy[p.i]=v==1?(p.g?(([x,y])=>[x*1.12,y-650])(pol(ang(p),rad(p))):[0,150]):
       v==2?[-p.g*hgt*asp/13,(p.u-leaves/2)*30+Math.sin(p.g*1.3+p.u*.05)*24]:
       v==3?[-p.g*hgt*asp/13,metroRow[p.i]*30]:pol(ang(p),rad(p))});
+    const anglesLibres=pistesVisibles&&(v===0||v===1)?ouvrirFeuillage(xy,v,A):null;
+    const direction=p=>anglesLibres?.[p.i]??ang(p);
     P.forEach(p=>{const[x,y]=xy[p.i],[cx,cy]=p.ch?xy[p.ch.i]:[x,y];let a=[x,y],b=[x,y],w=3;
       if(p.ch){
-      if(v==0||v==5){const m=(rad(p)+rad(p.ch))/2;a=pol(ang(p.ch),p.g==1?0:m);b=pol(ang(p),m);w=2+Math.sqrt(p.n)*1.6}
-      if(v==1){if(p.g==1){a=[0,-350];b=[x*.25,-560]}else{const q=pol(ang(p.ch),90),r=pol(ang(p),70);a=[cx+q[0],cy+q[1]];b=[x-r[0],y-r[1]]}w=3+Math.pow(p.n,.62)*2.1}
+      if(v==0||v==5){const m=(rad(p)+rad(p.ch))/2;a=pol(direction(p.ch),p.g==1?0:m);b=pol(direction(p),m);w=2+Math.sqrt(p.n)*1.6}
+      if(v==1){if(p.g==1){a=[0,-350];b=[x*.25,-560]}else{const q=pol(direction(p.ch),90),r=pol(direction(p),70);a=[cx+q[0],cy+q[1]];b=[x-r[0],y-r[1]]}w=3+Math.pow(p.n,.62)*2.1}
       if(v==2){a=[mix(cx,x,.5),cy];b=[mix(cx,x,.5),y];w=5+Math.pow(p.n,.7)*3.4}
       if(v==3){w=9;if(Math.abs(y-cy)<1){a=[mix(cx,x,.33),y];b=[mix(cx,x,.66),y]}else{const s=Math.sign(y-cy)*24;a=[cx,y-s];b=[cx-24,y]}}
-      if(v==4){const r0=rad(p.ch),r1=rad(p),a0=p.g==1?ang(p):ang(p.ch),a1=ang(p);a=pol(mix(a0,a1,.2),mix(r0,r1,.4));b=pol(mix(a0,a1,.8),mix(r0,r1,.7));w=1.5+Math.sqrt(p.n)*.9}}
+      if(v==4){const r0=rad(p.ch),r1=rad(p),a0=p.g==1?direction(p):direction(p.ch),a1=direction(p);a=pol(mix(a0,a1,.2),mix(r0,r1,.4));b=pol(mix(a0,a1,.8),mix(r0,r1,.7));w=1.5+Math.sqrt(p.n)*.9}}
       A.set([x,y,...a,...b,x,y,w],p.i*S)});
     let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;P.forEach(p=>{const[x,y]=xy[p.i];x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)});
     A.box=[x0,y0,x1,y1];A.fit=v==5?[x0-100,y0-100,x1+100,y1+100]:A.box;return A})}
@@ -696,6 +738,7 @@ let wt=only(view),wf=only(view),morph=1,mt=0,cam={x:0,y:0,k:.1},kfit=.1,fly=null
 const MORPH_MS=1900, PERSON_MS=1250, GENERATION_MS=620;
 
 const compact=()=>W<761&&H>540;
+let dureeVue=MORPH_MS;
 const fit=v=>{const [a,b,c,d]=cadrePistes(v),small=compact(),top=small?(pistesVisibles?122:76):v==2||v==3?74:30,bot=small?(pistesVisibles?214:180):90,pad=small?22:45,side=!small&&(v==2||v==3)?160:0,k=Math.min((W-pad*2-side)/(c-a+80),Math.max(100,H-top-bot)/(d-b+80));
   return{x:(a+c)/2+side/2/k,y:(b+d)/2-(top-bot)/2/k,k}};
 /* trajet de van Wijk : on recule, on avance, on se pose */
@@ -708,7 +751,7 @@ const goTo=(t,ms=1500)=>{vel=[0,0];fly=null;if(still||!ms){cam={...t};return}
 let viseur=null;
 const zoomAt=(f,x=W/2,y=H/2)=>{fly=null;moved=true;const k=clamp(cam.k*f,kfit*.6,Math.max(4,kfit*60)),wx=cam.x+(x-W/2)/cam.k,wy=cam.y+(y-H/2)/cam.k;cam={x:wx-(x-W/2)/k,y:wy-(y-H/2)/k,k}};
 const show=v=>{hov=null;vel=[0,0];moved=false;if(v==view&&morph==1){goTo(fit(v));return}
-  from.set(cur);wf=[...wt];view=v;try{localStorage.forme=v}catch{}morph=still?1:0;mt=performance.now();kfit=fit(v).k;moved=false;
+  dureeVue=MORPH_MS;from.set(cur);wf=[...wt];view=v;try{localStorage.forme=v}catch{}morph=still?1:0;mt=performance.now();kfit=fit(v).k;moved=false;
   if(still){cur.set(L[v]);wt=only(v)}
   fly=null;const a={...cam},b=fit(v);if(still)cam=b;else fly={at:e=>({x:mix(a.x,b.x,e),y:mix(a.y,b.y,e),k:a.k*Math.pow(b.k/a.k,e)}),t0:mt,ms:MORPH_MS};
   label()};
@@ -2048,7 +2091,7 @@ function dessineFratries(dt,act,on){
   for(const b of brins){
     const {p,o,path,debut,duree}=b;
     if(o.dossier&&!pistesVisibles)continue;
-    const phase=o.dossier&&!still?Math.min(eclosion,(performance.now()-debutTraits)/4200):eclosion;
+    const phase=o.dossier&&!still?Math.min(eclosion,clamp((performance.now()-debutTraits)/4200)):eclosion;
     const u=clamp((phase-debut)/duree);
     const alpha=clamp((morph-.8)*5)*clamp(grow-p.g)*(act&&!on.has(p)?.22:1);
     if(!u||!alpha)continue;
@@ -2075,7 +2118,7 @@ function frame(t){if(!W||!H||!L[view]){last=t;requestAnimationFrame(frame);retur
   preparerFratries();
   const raw=t-last,dt=Math.min(50,raw);last=t;now=t;
   if(grow<99){g0=g0||t;grow=(t-g0)/210;if(grow>MAXG+3)grow=99}
-  if(morph<1){morph=clamp((t-mt)/MORPH_MS);for(const p of P){const e=ease(clamp(morph*1.5-p.g*.037)),o=p.i*S;for(let j=o;j<o+S;j++)cur[j]=mix(from[j],L[view][j],e)}
+  if(morph<1){morph=clamp((t-mt)/dureeVue);for(const p of P){const e=ease(clamp(morph*1.5-p.g*.037)),o=p.i*S;for(let j=o;j<o+S;j++)cur[j]=mix(from[j],L[view][j],e)}
     const e=ease(morph);for(let i=0;i<V;i++)wt[i]=mix(wf[i],+(i==view),e);if(morph==1){cur.set(L[view]);wt=only(view)}}
   if(fly){const e=clamp((t-fly.t0)/fly.ms);cam=fly.at(ease(e));if(e==1)fly=null}
   else if(tour){if(!tour.paused)followLine(t,raw)}
@@ -2443,6 +2486,36 @@ for(const d of pistes){
     if([p.fa,p.mo].some(parent=>parent&&norm(parent.name)===norm(o.nom)))continue;
     proposer(p,o.nom,d)
   }
+}
+function ouvrirFeuillage(xy,v,A){
+  const vivant=v===1,cy=vivant?-650:0,ratio=vivant?1.12:1;
+  const angles=P.map(p=>vivant?mix(-Math.PI*1.06,Math.PI*.06,ramure[p.i]):cercle[p.i]*TAU+Math.PI/2);
+  const position=(t,r)=>[ratio*Math.cos(t)*r,cy+Math.sin(t)*r];
+  const suite=new Map();
+  for(let g=1;g<=MAXG+1;g++){
+    const ajouts=propositions.filter(a=>a.p.g===g-1);
+    if(!ajouts.length)continue;
+    const rayon=vivant?170+165*g:RING*g;
+
+    const ligne=P.filter(p=>p.g===g).map(p=>({p,cible:angles[p.i]}));
+    for(const a of ajouts)ligne.push({a,cible:angles[a.p.i]});
+    ligne.sort((a,b)=>a.cible-b.cible);
+    const base=vivant?-Math.PI*1.06:(ligne[0].cible+ligne.at(-1).cible-TAU)/2;
+    const fin=vivant?Math.PI*.06:base+TAU;
+    let pas=Math.min(85/rayon,(fin-base)/(ligne.length+1));
+    for(let i=0;i<18;i++){
+      repartir(ligne,pas,base+pas/2,fin-pas/2);
+      if(ligne.every(o=>!o.p||Math.abs(o.angle-o.cible)*rayon<=88))break;
+      pas*=.91
+    }
+    for(const o of ligne){
+      if(o.a){suite.set(o.a,position(o.angle,rayon));continue}
+      const i=o.p.i,[x,y]=xy[i];angles[i]=o.angle;
+      xy[i]=position(o.angle,Math.hypot(x/ratio,y-cy))
+    }
+  }
+  A.suite=propositions.map(a=>({...a,pos:suite.get(a)}));
+  return angles
 }
 function extensions(v){
   const A=L[v];
@@ -2900,6 +2973,11 @@ $('montrerPistes').onclick=()=>{
   boutonListe.hidden=!pistesVisibles;
   $('pistesAlgerie').hidden=!pistesVisibles||!recherchesParente.length;
   pointsPistes=[];debutTraits=performance.now();
+  from.set(cur);wf=[...wt];layouts();
+  if(still){cur.set(L[view]);morph=1;wt=only(view)}
+  else if(view===0||view===1){
+    dureeVue=620;mt=debutTraits;morph=0;debutTraits+=620
+  }
   const cadre=fit(view);kfit=cadre.k;
   if(!moved&&!sel)goTo(cadre,650)
   $('q').value='';$('hits').replaceChildren();rects()
