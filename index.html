@@ -388,6 +388,7 @@ const goTo=(t,ms=1500)=>{vel=[0,0];fly=null;if(still||!ms){cam={...t};return}
   else{const b0=(w1*w1-w0*w0+r**4*d*d)/(2*w0*r*r*d),b1=(w1*w1-w0*w0-r**4*d*d)/(2*w1*r*r*d),r0=Math.asinh(-b0),r1=Math.asinh(-b1),s=(r1-r0)/r;
     at=e=>{const z=r*e*s+r0,u=w0/(r*r*d)*(Math.cosh(r0)*Math.tanh(z)-Math.sinh(r0));return{x:c.x+u*dx,y:c.y+u*dy,k:W/(w0*Math.cosh(r0)/Math.cosh(z))}}}
   fly={at,t0:performance.now(),ms}};
+let viseur=null;
 const zoomAt=(f,x=W/2,y=H/2)=>{fly=null;moved=true;const k=clamp(cam.k*f,kfit*.6,Math.max(4,kfit*60)),wx=cam.x+(x-W/2)/cam.k,wy=cam.y+(y-H/2)/cam.k;cam={x:wx-(x-W/2)/k,y:wy-(y-H/2)/k,k}};
 const show=v=>{hov=null;vel=[0,0];moved=false;if(v==view&&morph==1){goTo(fit(v));return}
   from.set(cur);wf=[...wt];view=v;try{localStorage.forme=v}catch{}morph=still?1:0;mt=performance.now();kfit=fit(v).k;moved=false;
@@ -889,16 +890,29 @@ function draw(t,dt){
   const lvl=rz<2.2?0:rz<5?1:rz<11?2:3,LH=16;let cnt=0;
   const cand=act?[...new Set([...positionsSelection,...on,...byWeight])]:byWeight;
   const ly=p=>glass>.5&&p!=ME?p.y-p.ln.length*LH/2:p.y+(p==ME?16:clamp(12*k,3,13)+5);
-  for(const p of cand){const hi=on.has(p);let ok=grow>p.g+.6&&cnt<150&&p.x>-40&&p.x<W+40&&p.y>-20&&p.y<H+20&&(lvl||hi||!eclosion&&p.head&&(p.n>6||p.g<5)||p==ME);
-    if(ok){const lines=p==ME?[WHO]:[lvl||hi?p.name:p.sn];if(p!=ME&&p.yr&&(lvl>1||p==act))lines.push(p.yr);if(p!=ME&&!p.d.vivant&&lvl>2){if(p.pl)lines.push(p.pl);if(p.ok<2)lines.push(p.ok?'à confirmer':'hypothèse')}
-      g.font='500 14px Figtree,sans-serif';let w=0;for(const l of lines)w=Math.max(w,g.measureText(l).width);
-      const old=p.ln;p.ln=lines;
-      const h=lines.length*LH+4,top=ly(p)-2;
-      ok=free(p.x-w/2-5,top,w+10,h);
-      if(ok){cnt++;targets.push({person:p,x:p.x,y:top+h/2,w:w+8,h})}
-      else if(old)p.ln=old}
+  /* Plus on zoome, et plus une personne est près de l'endroit regardé, plus on en dit.
+     L'endroit regardé est la souris, ou le centre de l'écran au doigt. Paliers :
+     rien · nom de famille · nom complet · dates · lieu et statut. */
+  const vu=p=>grow>p.g+.6&&p.x>-40&&p.x<W+40&&p.y>-20&&p.y<H+20;
+  const [fx,fy]=viseur||[W/2,H/2],rayon=Math.min(W,H)*.22;
+  const base=eclosion||rz<1.6?0:rz<3?1:rz<7?2:rz<16?3:4;
+  const dist=p=>Math.hypot(p.x-fx,p.y-fy);
+  const lignes=(p,n)=>{if(p==ME)return [WHO];const l=[n>1?p.name:p.sn];if(p.yr&&(n>2||p==act))l.push(p.yr);
+    if(!p.d.vivant&&n>3){if(p.pl)l.push(p.pl);if(p.ok<2)l.push(p.ok?'à confirmer':'hypothèse')}return l};
+  const montre=new Set(),noms=new Set();
+  const essaie=(p,n)=>{const l=lignes(p,n);g.font='500 14px Figtree,sans-serif';let w=0;for(const x of l)w=Math.max(w,g.measureText(x).width);
+    const avant=p.ln;p.ln=l;const b=[p.x-w/2-5,ly(p)-2,w+10,l.length*LH+4];
+    if(!free(...b)){p.ln=avant;return false}
+    montre.add(p);cnt++;targets.push({person:p,x:p.x,y:b[1]+b[3]/2,w:w+8,h:b[3]});return true};
+  // d'abord la lignée choisie et le point de départ, puis du plus proche au plus lointain
+  const ordre=P.filter(vu).sort((a,b)=>(on.has(b)||b==ME)-(on.has(a)||a==ME)||dist(a)-dist(b));
+  for(const p of ordre){if(cnt>=60)break;const choisi=on.has(p)||p==ME;
+    let n=base&&Math.min(4,base+(dist(p)<rayon?1:0));if(choisi)n=Math.max(n,2);
+    if(!n||(n==1&&(p.g>4||noms.has(p.sn))))continue;
+    for(;n;n--)if(essaie(p,n)){noms.add(p.sn);break}}
+  for(const p of P){const ok=montre.has(p);
     p.la=still?+ok:clamp(p.la+(ok?dt:-dt)/160);
-    if(p.la>0&&p.ln){const a=p.la*(act&&!hi?.3:1),y=ly(p);p.ln.forEach((l,i)=>text(l,p.x,y+12+i*LH,i&&glass<.5?'#b4c9bb':CREAM,a,(i?'400 13px':'500 14px')+' Figtree,sans-serif'))}}
+    if(p.la>0&&p.ln){const a=p.la*(act&&!on.has(p)?.3:1),y=ly(p);p.ln.forEach((l,i)=>text(l,p.x,y+12+i*LH,i&&glass<.5?'#b4c9bb':CREAM,a,(i?'400 13px':'500 14px')+' Figtree,sans-serif'))}}
   if(far>0&&!sel&&!tour)REG.forEach(r=>{
     const[x,y,n,b]=r.lab;
     const reserve=r===REG[2]&&rattachementChauvin?rattachementChauvin.n-1:0;
@@ -1108,6 +1122,8 @@ function zoomPoints(points,bottom){
   const k=Math.min(1.3,Math.max(kfit*1.35,Math.min((W-70)/(x1-x0+80),(H-top-bottom)/(y1-y0+80))));
   goTo({x:(x0+x1)/2,y:(y0+y1)/2+(bottom-top)/(2*k),k});
 }
+cv.addEventListener('pointermove',e=>{const r=cv.getBoundingClientRect();viseur=e.pointerType=='mouse'?[e.clientX-r.left,e.clientY-r.top]:null});
+cv.addEventListener('pointerleave',()=>viseur=null);
 const hit=(x,y)=>{
   const label=targets.find(a=>Math.abs(a.x-x)<=a.w/2&&Math.abs(a.y-y)<=a.h/2);
   if(label)return label.person||label;
@@ -1144,7 +1160,11 @@ cv.onpointerup=cv.onpointercancel=up;cv.onpointerleave=()=>{survol=null;if(!tour
 cv.addEventListener('wheel',e=>{e.preventDefault();if(tour)endJourney();vel=[0,0];zoomAt(Math.exp(-clamp(e.deltaY*(e.deltaMode?18:1),-120,120)*.0022),...pos(e))},{passive:false});
 cv.onkeydown=e=>{if(tour)return;const s=70/cam.k,m={ArrowLeft:[-s,0],ArrowRight:[s,0],ArrowUp:[0,-s],ArrowDown:[0,s]}[e.key];if(m){pan(-m[0]*cam.k,-m[1]*cam.k);moved=true;fly=null}else if(e.key=='+'||e.key=='=')zoomAt(1.4);else if(e.key=='-')zoomAt(1/1.4);else if(e.key=='0')goTo(fit(view));else if(e.key=='Escape')choose(null);else return;e.preventDefault()};
 mm.onclick=e=>{if(!mm.s)return;const r=mm.getBoundingClientRect(),[s,x,y]=mm.s;goTo({x:(e.clientX-r.left-x)/s,y:(e.clientY-r.top-y)/s,k:Math.max(cam.k,kfit*3)},900)};
-const step=f=>{const c={...cam};goTo({x:c.x,y:c.y,k:clamp(c.k*f,kfit*.6,Math.max(4,kfit*60))},450);moved=true};
+/* Les boutons de zoom ne mènent jamais dans le vide : sans personne près du centre, ils vont à la plus proche. */
+const step=f=>{let{x,y}=cam;const k=clamp(cam.k*f,kfit*.6,Math.max(4,kfit*60));
+  if(f>1){let q,m=Infinity;for(const p of P){const d=Math.hypot(cur[p.i*S]-x,cur[p.i*S+1]-y);if(d<m){m=d;q=p}}
+    if(m*k>Math.min(W,H)*.25){x=cur[q.i*S];y=cur[q.i*S+1]}}
+  goTo({x,y,k},450);moved=true};
 $('in').onclick=()=>step(1.9);$('out').onclick=()=>step(1/1.9);$('all').onclick=()=>{choose(null);moved=false;goTo(fit(view))};
 /* remonter une lignée : on choisit un nom, on va jusqu'au plus ancien ancêtre connu qui le porte */
 function endJourney(){
