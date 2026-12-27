@@ -334,7 +334,7 @@ nav button{padding:0 6px;font-size:12px}
  #filtre,#libreFiltre{position:absolute;top:calc(68px + var(--haut));left:158px;right:10px;width:auto;height:46px}
  #filtre{opacity:0;width:calc(100% - 168px);cursor:pointer}
  #filtre:not([hidden])+#libreFiltre{display:flex;align-items:center;justify-content:center;text-align:center;z-index:3;pointer-events:none;background:#0a241d;border:1px solid #547461;border-radius:11px;padding:0 21px 0 6px;font-size:13px;font-weight:600;line-height:1.2;text-wrap:balance}
- #libreFiltre:after{content:"⌄";position:absolute;right:7px;top:9px;font-size:17px}
+ #libreFiltre:after{content:"";position:absolute;right:9px;top:20px;border:5px solid transparent;border-top-color:currentColor}
  #filtre:focus-visible+#libreFiltre{outline:2px solid #ffdc97}
  .geo:has(#commune:is([data-vue=liste],.grande):not([hidden])) #libreFiltre{display:none}
  .geo:has(#carte:not([hidden])):not(.geo-story) #tools{bottom:var(--bottom);right:10px}
@@ -346,23 +346,37 @@ nav button{padding:0 6px;font-size:12px}
  #rejouer{padding:0 7px}
  #annee{font-size:14px}
 }
-#lots:not([hidden]){position:absolute;z-index:3;left:10px;right:10px;bottom:calc(var(--bottom) + 103px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
-#temps[hidden]~#lots:not([hidden]){bottom:calc(var(--bottom) + 52px)}
-#lots button{border-radius:11px;border:1px solid #789181;color:#ffdfad;background:#0a2821f5;padding:3px 6px;font-size:13px;font-weight:600;line-height:1.16;min-height:44px;text-wrap:balance}
-#lots:has(button:nth-child(5)){grid-template-columns:repeat(3,minmax(0,1fr))}
-#lots:has(button:nth-child(5)) button:last-child:nth-child(odd){grid-column:auto}
-#lots button:only-child,#lots button:last-child:nth-child(odd){grid-column:1/-1}
+#lots:not([hidden]){position:absolute;z-index:3;left:8px;right:8px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;pointer-events:none}
+#lots.avecReste{pointer-events:auto}
+#lots button{pointer-events:auto;flex:none;border:1px solid #79988b;color:#ffdfad;background:#092820fa;padding:0 8px;font-size:13px;font-weight:600;line-height:1.18;height:44px;border-radius:11px;white-space:nowrap;box-shadow:0 2px 6px #001c1740}
+#lots button.epingle{position:fixed}
+#lots b{color:#fff}
+#lots small{display:block;color:#f5f2df;font:400 13px/1.1 Figtree,sans-serif}
 #lots button:hover{background:#285341}
+#lots button:focus-visible{outline-offset:-3px}
+#commune[data-vue=groupe] .barre+button{border-top:0}
 #commune[data-vue=groupe]{max-height:34%;padding-top:0}
 #commune[data-vue=groupe] h2{font:600 16px Figtree,system-ui;color:#ffdfa8;margin:0}
 #commune[data-vue=groupe] .barre button{background:#21483b;color:#fff;padding:0 10px;border-radius:10px;flex:none}
 #commune[data-vue=groupe] h3{margin-top:5px}
 @media(max-width:760px) and (max-height:550px){
- #lots:not([hidden]){left:252px;bottom:calc(var(--bottom) + 48px)}
- #commune[data-vue=groupe]:not([hidden]){left:8px;right:auto;width:238px;top:58px;max-height:none;z-index:6}
+ #lots:not([hidden]){left:252px}
+ .geo:has(#carte:not([hidden])) #commune[data-vue=fiche] .barre{flex-wrap:wrap;gap:3px}
+ .geo:has(#carte:not([hidden])) #commune[data-vue=fiche] .barre [data-liste]{flex-basis:70%;order:-2;text-align:left}
+ .geo:has(#carte:not([hidden])) #commune[data-vue=fiche] .barre .x{order:-1}
+ .geo:has(#carte:not([hidden])) #commune[data-vue=fiche]:not([hidden]),#commune[data-vue=groupe]:not([hidden]){left:8px;right:auto;width:238px;top:58px;max-height:none;z-index:6}
 }
 @media(max-width:519px) and (max-height:550px){
- #lots:not([hidden]){left:8px;bottom:calc(var(--bottom) + 102px)}
+ #lots:not([hidden]){left:8px}
+ .geo:has(#carte:not([hidden])) #temps{width:calc(100% - 164px)}
+ .geo:has(#carte:not([hidden])) #geoControls{right:auto;width:142px}
+ .geo:has(#carte:not([hidden])) #geoControls div button{font-size:13px;padding:0 3px;flex:auto}
+ #filtre,#libreFiltre{position:absolute;top:calc(68px + var(--haut));left:158px;right:10px;width:calc(100% - 168px);height:46px}
+ #filtre{opacity:0}
+ #filtre:not([hidden])+#libreFiltre{display:flex;align-items:center;justify-content:center;text-align:center;z-index:3;pointer-events:none;background:#0a241d;border:1px solid #547461;border-radius:11px;padding:0 15px 0 4px;font-size:13px;line-height:1.15}
+ #libreFiltre:after{content:"";position:absolute;right:4px;top:20px;border:5px solid transparent;border-top-color:currentColor}
+ #filtre:focus-visible+#libreFiltre{outline:2px solid #ffdc97}
+ .geo:has(#commune:not([hidden])) #libreFiltre{display:none}
 }
 </style>
 <div id="app">
@@ -375,7 +389,7 @@ nav button{padding:0 6px;font-size:12px}
 <canvas id="carte" hidden role="img" aria-label="Carte des communes de la famille"></canvas>
 <div id="temps" hidden><button id="rejouer" aria-label="Rejouer les parcours dans le temps">▶ Rejouer</button><input id="an" type="range" aria-label="Année"><span id="annee">Toutes dates</span><span id="instant" role="status"></span></div>
 <button id="explorer" hidden aria-controls="commune"></button>
-<div id="lots" hidden></div>
+<div id="lots" role="group" aria-label="Groupes de la carte" hidden></div>
 <section id="commune" hidden tabindex="-1" aria-labelledby="titreLieu"></section>
 <aside id="recit" hidden aria-label="Histoires de famille" tabindex="-1"></aside>
 <div id="repere" hidden></div>
@@ -858,7 +872,7 @@ const CL=.69,monde=(lon,lat)=>[lon*CL,-lat];
 const MED={lon:-68.9,lat:19.8,cl:.95},COINS=[];
 const medaillon=(lon,lat)=>[MED.x+(lon-MED.lon)*MED.cl*MED.m,MED.y-(lat-MED.lat)*MED.m];
 function poseMedaillon(){
-  const petit=W<761;MED.m=petit?1.25:1.85;MED.x=(petit?-10.5:-19)-9.8*MED.cl*MED.m;MED.y=petit?-38:-34.5;
+  const petit=W<761;MED.m=petit?1.08:1.85;MED.x=(petit?-21:-19)-9.8*MED.cl*MED.m;MED.y=petit?-39:-34.5;
   COINS[0]=medaillon(-78.7,26.7);COINS[1]=medaillon(-59.1,12.9)
 }
 poseMedaillon();
@@ -941,7 +955,12 @@ function scenes(){
   SCENES=l.map((f,i)=>({f,s:.8+i*pas}));FIN=(SCENES.at(-1)?.s||0)+2.2
 }
 $('an').min=AN0;$('an').max=AN1;$('an').value=AN1;
-function poseAnnee(a){if(a!=null)afficherLots([]);annee=a==null||a>=AN1?null:Math.round(a);$('an').value=annee??AN1;$('an').setAttribute('aria-valuetext',annee??'Toutes les époques');$('annee').textContent=annee??'Toutes dates'}
+function poseAnnee(a){
+  if(annee!=null&&(a==null||a>=AN1)){
+    const option=$('filtre').selectedOptions[0];
+    if(option&&option.value===listeCarte&&!parCommune())option.textContent=filtre().nom+' · '+filtre().liste.length
+  }
+  annee=a==null||a>=AN1?null:Math.round(a);$('an').value=annee??AN1;$('an').setAttribute('aria-valuetext',annee??'Toutes les époques');$('annee').textContent=annee??'Toutes dates'}
 function etiqueteLecture(){
   const etat=!lecture?'Rejouer':lecture.pause?'Reprendre':'Pause';
   $('rejouer').textContent=(etat==='Pause'?'Ⅱ ':'▶ ')+etat;
@@ -981,29 +1000,85 @@ function familleTrajet(t){
 function lotsPour(liste){
   const groupes=new Map();
   for(const item of liste){
-    let nom;
-    if(parCommune())nom=secteur(item);
-    else if(listeCarte==='proche'){
-      const c=item.suite[0].c;
-      if(c.zone==='Guadeloupe')nom='Guadeloupe';
-      else if(['Charente','Charente-Maritime'].includes(c.reg))nom='Charentes';
-      else if(c.reg==='Maine-et-Loire')nom=c.reg;
-      else if(c.reg==='Lot-et-Garonne')nom=c.reg;
-      else if(c.zone==='France'&&c.lat>46.4&&c.lat<47.4&&c.lon>.8&&c.lon<2)nom='Indre et environs';
-      else nom=c.reg||secteur(c)
-    }else nom=item.genre==='contraint'&&item.suite[0].c.nom==='Marie-Galante'?'Marie-Galante':familleTrajet(item);
-    if(!groupes.has(nom))groupes.set(nom,[]);
-    groupes.get(nom).push(item)
+    let nom,point,texte;
+    if(parCommune()){
+      point=item;
+      nom=secteur(item);
+      if(item.zone==='France'&&item.lat>46.4&&item.lat<47.4&&item.lon>.8&&item.lon<2)nom='Indre et environs';
+      else if(['Charente','Charente-Maritime'].includes(item.reg))nom='Charentes';
+      texte=nom
+    }else if(listeCarte==='proche'){
+      point=item.suite.at(-1).c;nom=nomLieu(point);texte='Vers '+nom
+    }else{
+      const lieux=item.suite.map(e=>e.c);
+      nom=lieux[0].nom==='Marie-Galante'?'Marie-Galante':familleTrajet(item);
+      point=lieux.find(c=>secteur(c)===nom)||lieux[0];
+      texte=nom==='France'?(outremer?'France ↔ Guadeloupe':'En France'):
+        nom==='Martinique'?'Martinique ↔ Guadeloupe':
+        nom==='Bahamas'?'Depuis Nassau':nom==='Marie-Galante'?'Depuis Marie-Galante':
+        nom==='Algérie'?'Depuis l’Algérie':'Depuis l’Afrique'
+    }
+    if(!groupes.has(nom))groupes.set(nom,{nom,texte,point,liste:[]});
+    groupes.get(nom).liste.push(item)
   }
-  return [...groupes].map(([nom,liste])=>({nom,liste}))
+  return [...groupes.values()].sort((a,b)=>b.liste.length-a.liste.length)
 }
 function afficherLots(liste){
-  const lots=lotsPour(liste),cle=listeCarte+JSON.stringify(lots.map(g=>[g.nom,g.liste.map(t=>t.d?.id??communes.indexOf(t))]));
+  const cle=listeCarte+'|'+liste.map(t=>t.d?.id??communes.indexOf(t)).join(',');
   if(cle===cleLots)return;
-  cleLots=cle;lotsCarte=lots;
+  cleLots=cle;lotsCarte=lotsPour(liste);
   const zone=$('lots');
-  zone.hidden=!lots.length;
-  zone.innerHTML=lots.map((g,i)=>'<button data-lot="'+i+'" aria-controls="commune">+ '+g.liste.length+' · '+esc(g.nom)+'</button>').join('')
+  zone.hidden=!liste.length;
+  zone.classList.remove('avecReste');
+  zone.innerHTML=lotsCarte.map((g,i)=>{
+    const info=g.nom==='Afrique'?'<small>lieu exact inconnu</small>':'';
+    const texte=g.texte.includes(' ↔ ')||g.nom==='Marie-Galante'?g.nom:g.texte;
+    return '<button data-lot="'+i+'" aria-controls="commune" aria-label="'+esc((g.texte.includes(' ↔ ')?'Entre '+g.texte.replace(' ↔ ',' et '):g.texte)+' · '+g.liste.length+(info?' · lieu exact inconnu':''))+'">'+esc(texte)+' <b>· '+g.liste.length+'</b>'+info+'</button>'
+  }).join('');
+  for(const [i,g] of lotsCarte.entries())g.btn=zone.children[i];
+  zone.scrollLeft=0
+}
+function placerLots(zones,hauts,placer){
+  const bande=$('lots'),local=listeCarte==='proche',zonesLieux=new Set();
+  const reserve=local||parCommune()?50:0;
+  let places=0;
+  // Épingler les groupes près des points. Les autres restent accessibles dans la rangée défilante.
+  for(const g of lotsCarte){
+    const b=g.btn,c=g.point.chef;
+    const px=c.x,py=c.y,w=b.offsetWidth;
+    const gauche=px-w-9,droite=px+9,milieu=px-w/2;
+    const positions=[[milieu,py-55],[milieu,py+10],[droite,py-22],[gauche,py-22]];
+    if(local)positions.unshift([droite,py-22],[gauche,py-22],[droite,py+3],[gauche,py+3],[gauche,py-46],[droite,py-46]);
+    if(g.nom==='Marie-Galante')positions.unshift([gauche,py+8],[milieu,py+12]);
+    if(g.nom==='Martinique')positions.unshift([gauche,py+53],[milieu,py+58]);
+    if(g.nom==='Afrique')positions.unshift([milieu,py+1]);
+    if(g.nom==='Bahamas'&&W<=380)positions.unshift([milieu,py-78]);
+    if(g.nom==='Algérie'&&!parCommune())positions.unshift([gauche,py-22]);
+    if(g.nom==='France'&&outremer)positions.unshift([milieu,py-55],[droite,py-22]);
+    const dans=px>=hauts.g-10&&px<=hauts.d+10&&py>=hauts.h&&py<=hauts.b;
+    let position=null;
+    if(dans&&(!local||places<3))for(const [x,y] of positions){
+      const a=clamp(Math.round(x),hauts.g-4,hauts.d-w+4),v=Math.round(y);
+      if(Math.abs(a-x)>w*.65||v+44>hauts.b-reserve||!placer(a,v,w))continue;
+      if(local&&outremer&&c.zone==='Guadeloupe'&&Math.abs(v+22-(hauts.h+hauts.b-50)/2)<(hauts.b-hauts.h-50)*.29)continue;
+      if(marques.some(m=>m!==c&&!m.semis&&m.x>=a-3&&m.x<=a+w+3&&Math.abs(m.y-v-22)<23))continue;
+      position={x:a,y:v,w,h:44};break
+    }
+    if(position){
+      places++;zones.push(position);zonesLieux.add(c);
+      b.style.left=position.x+'px';b.style.top=position.y+'px'
+    }
+    b.classList.toggle('epingle',!!position)
+  }
+  const reste=places<lotsCarte.length;
+  bande.classList.toggle('avecReste',reste);
+  if(reste){
+    const bas=hauts.b-48;
+    bande.style.top=bas+'px';
+    for(const g of lotsCarte)if(g.btn.classList.contains('epingle')&&parseFloat(g.btn.style.top)+44>bas)g.btn.classList.remove('epingle');
+    zones.push({x:0,y:bas,w:W,h:44})
+  }
+  return zonesLieux
 }
 function cadrerLot(ms){
   if(!groupeCarte)return;
@@ -1017,25 +1092,37 @@ $('lots').onclick=e=>{
   montrerLieux();cadrerLot(550);$('commune').focus({preventScroll:true})
 };
 function listeLot(g){
-  const entete='<div class="barre"><h2>'+esc(g.nom)+' · '+g.liste.length+'</h2><button data-ensemble>Tout voir</button></div>';
+  const entete='<div class="barre"><h2>'+esc(g.texte)+' · '+g.liste.length+'</h2><button data-ensemble>Tout voir</button></div>';
   if(parCommune())return entete+g.liste.map(c=>'<button data-i="'+communes.indexOf(c)+'">'+esc(nomLieu(c))+'<small>'+c.gens.size+(c.gens.size>1?' ancêtres':' ancêtre')+'</small></button>').join('');
   return entete+g.liste.map((t,i)=>((t.genre==='contraint'&&g.liste[i-1]?.genre!=='contraint')?'<h3>Nés en Afrique ou déplacés en esclavage</h3>':'')+ligneParcours(t)).join('')
 }
 function zoneLibre(){
   const f=$('commune'),etroit=W<=760,ouvert=!f.hidden;
-  if(etroit&&W>=520&&H<=550)return{g:252,d:W-8,h:4,b:H-8};
+  if(etroit&&W>=520&&H<=550)return{g:252,d:W-8,h:4,b:H-(ouvert?8:62)};
+  if(etroit&&H<=550&&vueLieux==='carte')return {g:8,d:W-8,h:Math.max(118,$('filtre').offsetTop+$('filtre').offsetHeight+4),b:ouvert?f.offsetTop-4:H-116};
   if(etroit&&vueLieux==='carte'&&H>550){
     const panneau=ouvert&&!listeOuverte;
-    const reserve=lecture||annee!=null?0:listeCarte==='deces'?49:listeCarte==='grands'&&!outremer?49:98;
-    const bas=panneau?f.offsetTop-4:H-(parCommune()?66:118)-reserve;
+    const bas=panneau?f.offsetTop-4:H-(parCommune()?66:118)-Math.max(0,$('modes').offsetTop-10);
     return {g:12,d:W-12,h:118+($('modes').offsetTop-10),b:bas}
   }
   return{g:20,d:ouvert&&!etroit?f.offsetLeft-20:W-20,h:etroit?(vueLieux==='carte'?172:120):H<560?70:104,b:ouvert&&etroit&&!listeOuverte?Math.max(f.offsetTop-14,H*.54):H-(etroit?136:84)}
 }
+// Limites du fond guadeloupéen, y compris les Saintes, la Désirade et Marie-Galante.
+function cadreIles(pts){
+  if(W>760||!outremer)return pts;
+  const [ouest,nord]=medaillon(-61.84,16.55),[est,sud]=medaillon(-60.97,15.8);
+  if(!pts.some(([x,y])=>x>=ouest&&x<=est&&y>=nord&&y<=sud))return pts;
+  const complet=[...pts,[ouest,nord],[est,sud]];
+  if(pts.some(([x,y])=>x>=ouest&&x<=COINS[1][0]&&y>sud&&y<=COINS[1][1]))
+    complet.push(medaillon(-60.8,14.37));
+  return complet
+}
 function cadrer(pts,ms,kmax=1e9){
+  pts=cadreIles(pts);
   const z=zoneLibre(),xs=pts.map(a=>a[0]),ys=pts.map(a=>a[1]),u=Math.min(...xs),v=Math.max(...xs),a=Math.min(...ys),b=Math.max(...ys);
-  const l=Math.max(60,z.d-z.g-(W<761?34:70)),h=Math.max(60,z.b-z.h-60),k=Math.min(l/Math.max(v-u,.02),h/Math.max(b-a,.02),kmax);
-  const but={k,x:(u+v)/2-((z.g+z.d)/2-W/2)/k,y:(a+b)/2-((z.h+z.b)/2-H/2)/k};
+  const margeLots=W<=760&&!groupeCarte&&!trajetChoisi&&!lieuChoisi&&!lecture&&(listeCarte==='proche'||parCommune())?50:0;
+  const l=Math.max(60,z.d-z.g-(W<761?20:70)),h=Math.max(60,z.b-z.h-60-margeLots),k=Math.min(l/Math.max(v-u,.02),h/Math.max(b-a,.02),kmax);
+  const but={k,x:(u+v)/2-((z.g+z.d)/2-W/2)/k,y:(a+b)/2-((z.h+z.b-margeLots)/2-H/2)/k};
   if(ms&&!still&&vc){vol={de:{...vc},a:but,t0:performance.now(),ms}}else{vol=null;vc=but}
   return but
 }
@@ -1124,19 +1211,10 @@ function dessineFond(r){
   }
 }
 const courbe=(f,x1,y1,x2,y2)=>{
-  // Déployer les très courts fils inter-îles vers les côtés du médaillon.
-  if(W<=760&&listeCarte==='grands'&&Math.hypot(x2-x1,y2-y1)<60&&f.a.chef!==f.b.chef){
-    const axe=familleTrajet(f.t);
-    if(axe==='Martinique'||axe==='Guadeloupe'){
-      const cote=axe==='Martinique'?-1:1,portee=Math.min(90,W*.27);
-      return u=>{
-        const arc=Math.sin(Math.PI*u);
-        return [mix(x1,x2,u)+arc*cote*portee,mix(y1,y2,u)+arc*(30+f.pli*44-17*Math.cos(Math.PI*u))]
-      }
-    }
-  }
   /* toujours bombé vers le haut, comme une trajectoire */
-  const dx=x2-x1,dy=y2-y1,s=dx>=0?1:-1,mx=(x1+x2)/2+dy*f.pli*s,my=(y1+y2)/2-dx*f.pli*s;
+  const dx=x2-x1,dy=y2-y1,s=dx>=0?1:-1,d=Math.hypot(dx,dy);
+  const pli=W<=760&&d<60?clamp(f.pli,-30/(d||1),30/(d||1)):f.pli;
+  const mx=(x1+x2)/2+dy*pli*s,my=(y1+y2)/2-dx*pli*s;
   return u=>[(1-u)**2*x1+2*(1-u)*u*mx+u*u*x2,(1-u)**2*y1+2*(1-u)*u*my+u*u*y2]
 };
 function dessineCarte(t=performance.now()){
@@ -1196,7 +1274,7 @@ function dessineCarte(t=performance.now()){
     const but=concerne(f)&&(annee==null||(f.an&&f.an<=annee))?1:0;
     f.v=still?but:clamp(f.v+(but?dt/1100:-dt/300));f.visible=false;
     const d=Math.hypot(f.b.x-f.a.x,f.b.y-f.a.y),mien=concerne(f),vif=choisi===f.t||lecture?.f===f||(lieuChoisi&&mien);
-    if(!f.v||!mien)continue;
+    if(!f.v||!mien||W<=760&&!lecture&&annee!=null&&!but)continue;
     const compact=d<24;
     if(compact&&listeCarte!=='grands'&&d<4&&!vif)continue;
     const pt=courbe(f,f.a.x,f.a.y,f.b.x,f.b.y),e=ease(f.v),n=26;
@@ -1240,30 +1318,45 @@ function dessineCarte(t=performance.now()){
 
   /* textes : le choix d'abord, puis les grandes communes, puis les voyageurs, puis le reste */
   if(W<=760){
-    const general=!cibles&&!groupeCarte&&!listeOuverte&&!lecture&&annee==null;
-    const elements=groupeCarte?.liste||(parCommune()?communes:filtre().liste);
+    const general=!cibles&&!groupeCarte&&!listeOuverte&&!lecture;
+    const ensemble=parCommune()?communes:filtre().liste;
+    const elements=groupeCarte?.liste||(general&&annee!=null?ensemble.filter(t=>t.fils.some(f=>f.an&&f.an<=annee)):ensemble);
+    if(general){
+      afficherLots(elements);
+      if(!parCommune()){
+        const libelle=filtre().nom+' · '+elements.length;
+        if($('libreFiltre').textContent!==libelle)$('libreFiltre').textContent=libelle;
+        const option=$('filtre').selectedOptions[0];
+        if(option&&option.textContent!==libelle)option.textContent=libelle;
+        const tous=annee!=null?'Tous ('+ensemble.length+') ↑':ensemble.length+' parcours ↑';
+        if($('explorer').textContent!==tous)$('explorer').textContent=tous
+      }
+    }
     const visibles=new Set(),zones=[],hauts=zoneLibre();
-    const bas=general?hauts.b+4:hauts.b;
+    const bas=hauts.b;
     // Réserver toute la surface tactile, indépendamment de la taille des lettres.
     const placer=(x,y,w)=>{
-      if(x<4||x+w>W-4||y<hauts.h||y+44>bas)return false;
+      if(x<Math.max(4,hauts.g-8)||x+w>W-4||y<hauts.h||y+44>bas)return false;
       if(zones.some(q=>x<q.x+q.w+2&&x+w+2>q.x&&y<q.y+46&&y+46>q.y))return false;
       return !ui.some(([a,b,l,h])=>x<a+l&&x+w>a&&y<b+h&&y+44>b)
     };
     const ajouter=e=>{zones.push(e);etiquettes.push(e)};
+    const pointsLots=general?placerLots(zones,hauts,placer):new Set();
+    const lieuxEcrits=new Set(general?lotsCarte.map(g=>g.nom):[]);
+    const dansLot=(groupeCarte||annee!=null)&&!cibles&&!parCommune()?new Set(elements.flatMap(t=>t.suite.map(e=>e.c.chef))):null;
     const lieuMobile=c=>{
-      if(!c||visibles.has(c)||c.semis||c.v<.05||c.chef!==c)return;
+      if(!c||dansLot&&!dansLot.has(c)||pointsLots.has(c)||visibles.has(c)||c.semis||c.v<.05||c.chef!==c)return;
       if(parCommune()&&!elements.includes(c))return;
       const region=listeCarte==='grands'&&outremer&&c.groupe.length>2&&['Guadeloupe','France'].includes(c.zone);
-      const s=(region?c.zone:parCommune()?nomLieu(c):nomGroupe(c)[0]).toLocaleUpperCase('fr');
+      const nom=nomGroupe(c)[0];
+      const s=region?c.zone:parCommune()&&c.groupe.length>1&&nom===nomLieu(c)?secteur(c):nom;
+      if(lieuxEcrits.has(s)||groupeCarte?.nom===s&&s!=='Afrique'&&s!=='Marie-Galante'&&s!=='Martinique')return;
       const sous=c.nom==='Afrique'?'lieu exact inconnu':'';
-      const font='700 13px '+SERIF,w=Math.max(largeur(s,font),largeur(sous,'13px '+FONT))+10;
+      const font='italic 500 15px '+SERIF,w=Math.max(largeur(s,font),largeur(sous,'13px '+FONT))+10;
       for(const [x,y] of [[c.x-w/2,c.y+c.r-6],[c.x-w/2,c.y-c.r-38],[c.x+c.r+4,c.y-22],[c.x-c.r-w-4,c.y-22],[c.x-c.r-w-4,c.y-12],[c.x+c.r+4,c.y-12],[c.x-w/2,c.y-c.r-46]]){
-        // Garder de la place à droite pour le fil de Marie-Galante.
-        const marge=region&&c.zone==='Guadeloupe'?Math.max(0,332-W):0;
-        const a=clamp(x-marge,4,W-w-4);
-        if(!placer(a,y,w)||marques.some(m=>m!==c&&!m.semis&&m.x>=a-m.r&&m.x<=a+w+m.r&&Math.abs(m.y-y-22)<m.r+6))continue;
-        ajouter({c,x:a,y,w,h:44});visibles.add(c);
+        const a=clamp(x,hauts.g-6,W-w-4);
+        if(!placer(a,y,w)||marques.some(m=>m!==c&&!m.semis&&(!dansLot||dansLot.has(m.chef))&&m.x>=a-m.r&&m.x<=a+w+m.r&&Math.abs(m.y-y-22)<m.r+6))continue;
+        ajouter({c,x:a,y,w,h:44});visibles.add(c);lieuxEcrits.add(s);
         ecrit(s,a+w/2,y+(sous?18:27),font,'#ffe0ab');
         if(sous)ecrit(sous,a+w/2,y+34,'13px '+FONT,CREAM);
         return
@@ -1271,19 +1364,25 @@ function dessineCarte(t=performance.now()){
     };
     const candidat=([f,pt,d,vif])=>{
       if(visibles.has(f.t)||!elements.includes(f.t)||d<3)return false;
+      if(general&&listeCarte==='grands'&&['Guadeloupe','Martinique'].includes(familleTrajet(f.t))&&(d<60||vc.k<=kRef*1.1))return false;
       const homonyme=f.an&&elements.some(t=>t!==f.t&&t.court===f.t.court);
       const s=f.t.court+(homonyme?' · '+(f.avant?'avant ':f.apres?'après ':'')+f.an:''),font='600 13px '+FONT,w=largeur(s,font)+(W<350?10:16);
       const origine=familleTrajet(f.t);
       for(const u of (origine==='Afrique'?[.75,.65,.82,.5,.4,.3]:[.5,.36,.64,.22,.78,.13,.87,.94,.06,.58])){
         const [px,py]=pt(u);
         if(px<4||px>W-4)continue;
-        for(const ancre of [.5,.12,.88,.04,.96])for(const ecart of [0,-15,15,-18,18]){
-          const x=clamp(px-w*ancre,4,W-w-4),y=py-22+ecart;
-          if(!placer(x,y,w))continue;
+        for(const ancre of [.5,.12,.88,.04,.96])for(const ecart of [-15,15,-18,18]){
+          const x=clamp(px-w*ancre,hauts.g-6,W-w-4),y=py-22+ecart;
+          if(!placer(x,y,w)||px<x||px>x+w)continue;
           if(marques.some(c=>!c.semis&&c.x>=x-c.r&&c.x<=x+w+c.r&&Math.abs(c.y-y-22)<c.r+9))continue;
           ajouter({f,x,y,w,h:44});visibles.add(f.t);
           cg.globalAlpha=1;cg.fillStyle='#09231cf2';cg.beginPath();cg.roundRect(x,y+10,w,24,7);cg.fill();
           cg.strokeStyle=vif?CREAM:f.t.col;cg.lineWidth=1.2;cg.stroke();
+          const bord=clamp(px,x+4,x+w-4);
+          if(ecart){
+            cg.beginPath();cg.moveTo(px,py);cg.lineTo(bord,y+(ecart<0?34:10));cg.stroke();
+            cg.fillStyle=f.t.col;cg.beginPath();cg.arc(px,py,3,0,TAU);cg.fill()
+          }
           ecrit(s,x+w/2,y+27,font,CREAM);return true
         }
       }
@@ -1305,7 +1404,11 @@ function dessineCarte(t=performance.now()){
         lieuMobile(marques.find(c=>c.nom==='Paris'));
         lieuMobile(marques.find(c=>c.reg==='Charente-Maritime'&&c.chef===c&&!c.semis))
       }
+      if(groupeCarte&&listeCarte==='grands'&&outremer){
+        for(const c of dansLot||[])if(c!==afrique)lieuMobile(c)
+      }
       if(!groupeCarte&&listeCarte==='grands'&&outremer){
+        if(W<=380)axes.get('Bahamas')?.some(candidat);
         for(const zone of ['Guadeloupe','France'])lieuMobile(marques.find(c=>c.zone===zone&&!c.semis&&c.chef===c&&c.groupe.length>2))
       }
       const ordre=['Guadeloupe','Martinique','Afrique','Bahamas','France','Algérie'];
@@ -1316,7 +1419,7 @@ function dessineCarte(t=performance.now()){
       for(const n of priorite)candidat(n);
       for(const c of grands)if(!visibles.has(c))lieuMobile(c)
     }else priorite.some(candidat);
-    if(general)afficherLots(elements.filter(t=>!visibles.has(t)));
+    
   }else{
   const nomme=(c,fort)=>{
     const autres=c.groupe.length-1,grand=fort||c.n>=(listeCarte==='communes'?12:5),font=grand?'400 '+(fort?19:W<761?15:17)+'px '+SERIF:'500 13.5px '+FONT;
@@ -1505,7 +1608,7 @@ function cadrerChoix(ms){
   const z=zoneLibre(),pts=lieuChoisi?.points.length?[...lieuChoisi.points,ME]:P;
   const xs=pts.map(p=>cur[p.i*S]),ys=pts.map(p=>cur[p.i*S+1]),u=Math.min(...xs),v=Math.max(...xs),a=Math.min(...ys),b=Math.max(...ys);
   const k=Math.min((z.d-z.g-40)/Math.max(v-u,300),Math.max(52,z.b-z.h-20)/Math.max(b-a,300));
-  goTo({x:(u+v)/2-((z.g+z.d)/2-W/2)/k,y:(a+b)/2-((z.h+z.b)/2-H/2)/k,k},600);moved=true
+  goTo({x:(u+v)/2-((z.g+z.d)/2-W/2)/k,y:(a+b)/2-((z.h+z.b-margeLots)/2-H/2)/k,k},600);moved=true
 }
 function montrerLieux(){
   if(W>760||rubrique!=='lieux'||vueLieux!=='carte')groupeCarte=null;
@@ -1596,7 +1699,14 @@ $('commune').onclick=e=>{
   if(['liste','groupe'].includes(f.dataset.vue)&&(b.dataset.i||b.dataset.t)){
     depuisListe=true;retourLieu=b.dataset.t?'[data-t="'+b.dataset.t+'"]':'[data-i="'+b.dataset.i+'"]'
   }
-  if(b.hasAttribute('data-ensemble')){$('all').click();$('explorer').focus();return}
+  if(b.hasAttribute('data-ensemble')){
+    const nom=groupeCarte?.nom;
+    $('all').click();
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      const cible=lotsCarte.find(g=>g.nom===nom)?.btn||$('explorer');
+      cible.focus({preventScroll:true});cible.scrollIntoView({block:'nearest',inline:'nearest'})
+    }));return
+  }
   if(b.hasAttribute('data-ancetres')){
     f.querySelector('[data-p]')?.focus()
   }else if(b.hasAttribute('data-hauteur')){
