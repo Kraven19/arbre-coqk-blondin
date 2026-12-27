@@ -420,6 +420,10 @@ nav button{padding:0 6px;font-size:12px}
 <style>
 #app:not(.geo):not(.playing) #find:has(#montrerPistes:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:0 5px}
 #listePistes{border-radius:10px;background:#ffda93;color:#35210b;font-size:14px;font-weight:600;padding:0 9px}
+#pistesAlgerie{display:none}
+@media(max-width:760px) and (min-height:541px){
+  #app:not(.geo,.reading,.playing) #pistesAlgerie:not([hidden]){display:block;color:#ffda93;background:var(--deep);font-size:13px;padding:0 8px}
+}
 @media(min-width:761px) and (min-height:541px){#find:has(#montrerPistes:not([hidden])){width:min(390px,49vw)}}
 #hits{grid-column:1/-1;max-height:54dvh;overflow-y:auto}
 #montrerPistes{border:1px dashed #ffd182;color:#ffe1a6;background:#102f26;font:600 14px Figtree,system-ui;padding:0 10px}
@@ -490,7 +494,8 @@ nav button{padding:0 6px;font-size:12px}
 <div id="tools"><canvas id="m" aria-hidden="true"></canvas>
 <button id="fratries" aria-pressed="false" aria-controls="c">Frères et sœurs</button>
 <button id="tour" aria-haspopup="dialog" aria-expanded="false">Remonter une lignée</button>
-<div id="z"><button id="out" aria-label="Dézoomer">−</button><button id="in" aria-label="Zoomer">+</button><button id="all" style="width:auto;font-size:15px;padding:0 12px">Tout voir</button></div></div>
+<div id="z"><button id="out" aria-label="Dézoomer">−</button><button id="in" aria-label="Zoomer">+</button><button id="all" style="width:auto;font-size:15px;padding:0 12px">Tout voir</button></div>
+<button id="pistesAlgerie" hidden aria-controls="lines" aria-haspopup="dialog"></button></div>
 <section id="lines" role="dialog" aria-labelledby="lines-title" hidden><h2 id="lines-title">Quel nom remonter ?</h2><button id="lx" aria-label="Fermer">×</button><input id="lq" type="search" autocomplete="off" placeholder="Filtrer les noms" aria-label="Filtrer les noms de famille"><div id="ll"></div></section>
 <nav id="nav" aria-label="Forme de l'arbre"></nav>
 </div>
@@ -1949,7 +1954,8 @@ function* placerFratries(A,v){
     }
     return Math.sqrt(d)
   }
-  for(const {p,membres} of familles){
+  // Les essais de fratrie passent après les proches connus pour conserver leurs places.
+  for(const {p,membres} of [...familles,...fratriesPossibles]){
     const [x,y]=points[p.i],i=p.i*S,j=(p.ch||p).i*S;
     const angle=Math.atan2(y,x);
     const tangent=h=>A[i+h]-courbe(A[j+h],A[i+2+h],A[i+4+h],A[i+h],.82);
@@ -2040,7 +2046,10 @@ function dessineFratries(dt,act,on){
   eclosion=still?+fratries:clamp(eclosion+dt/(fratries?4200:-2770));
   const taille=cam.k/s,glas=view===5;
   for(const b of brins){
-    const {p,o,path,debut,duree}=b,u=clamp((eclosion-debut)/duree);
+    const {p,o,path,debut,duree}=b;
+    if(o.dossier&&!pistesVisibles)continue;
+    const phase=o.dossier&&!still?Math.min(eclosion,(performance.now()-debutTraits)/4200):eclosion;
+    const u=clamp((phase-debut)/duree);
     const alpha=clamp((morph-.8)*5)*clamp(grow-p.g)*(act&&!on.has(p)?.22:1);
     if(!u||!alpha)continue;
     const k=1-(1-u)*(1-u)*(1+1.3*u),v=1-k;
@@ -2050,7 +2059,8 @@ function dessineFratries(dt,act,on){
     g.beginPath();g.moveTo(x,y);g.bezierCurveTo(v*x+k*a,v*y+k*d,bx,by,X,Y);
     g.strokeStyle=p.col;g.globalAlpha=alpha*.57*clamp(u*6);g.lineWidth=Math.max(.94*taille,.63);
     if(glas){g.strokeStyle='#071a14';g.lineWidth+=1.8;g.stroke();g.lineWidth-=1.8;g.strokeStyle=p.col}
-    g.stroke();
+    if(o.dossier){g.setLineDash([3,4]);g.strokeStyle='#ffcf79';g.lineWidth=Math.max(1.3,g.lineWidth);g.globalAlpha=alpha*clamp(u*6)}
+    g.stroke();g.setLineDash([]);
     const tete=clamp(u*4),q=clamp((u-.39)/.61),pulse=Math.sin(u*Math.PI)**2;
     const r=tete*(1.15+1.95*q*q*(3-2*q))*Math.max(taille,.62),w=tete*(1.17+.28*pulse)*Math.max(taille,.68);
     g.beginPath();g.ellipse(X,Y,r,w,Math.atan2(Y-by,X-bx)+(debut*100%2>1?.32:-.32),0,TAU);
@@ -2224,8 +2234,8 @@ function draw(t,dt){
     text(n+' ancêtres'+detail,x,y+19,CREAM,far,'500 13px Figtree,sans-serif')
   });
   for(const b of bourgeons){
-    if((b.o!==survol&&rz<3)||b.x<0||b.x>W||b.y<0||b.y>H)continue;
-    const nom=nomProche(b.o),font='500 13px Figtree,system-ui';
+    if((!b.o.dossier&&b.o!==survol&&rz<3)||b.x<0||b.x>W||b.y<0||b.y>H)continue;
+    const nom=b.o.dossier?b.o.nom:nomProche(b.o),font='500 13px Figtree,system-ui';
     g.font=font;
     const w=g.measureText(nom).width+10,x=clamp(b.x,w/2+3,W-w/2-3),y=b.y>b.r+26?b.y-b.r-7:b.y+b.r+18;
     if(b.o===survol||free(x-w/2,y-14,w,19)){
@@ -2234,6 +2244,7 @@ function draw(t,dt){
     }
   }
   nomsPistes();
+  dessinerRecherches();
   /* mini-carte */
   if(mm.offsetParent&&morph==1){const[a,b,c,d]=L[view].box,s=Math.min(138/(c-a),92/(d-b)),ox=75-(a+c)/2*s,oy=52-(b+d)/2*s;mm.s=[s,ox,oy];mg.setTransform(dpr,0,0,dpr,0,0);mg.clearRect(0,0,150,104);
     for(const p of P){mg.fillStyle=p.col;mg.globalAlpha=act&&!on.has(p)?.3:.9;mg.fillRect(cur[p.i*S]*s+ox-.7,cur[p.i*S+1]*s+oy-.7,1.4,1.4)}
@@ -2374,6 +2385,22 @@ for(const dossier of pistes){
 $('montrerPistes').hidden=!pistes.length;
 /* Projection graphique seulement. La liste conserve aussi les dossiers sans filiation. */
 const propositions=[],liensDossiers=new Map();
+const fratriesPossibles=[],recherchesParente=[];
+// Les deux éditions ont des identifiants distincts. Ne retenir que les personnes
+// désignées dans ces dossiers, jamais les conjoints ni les variantes déjà présentes.
+const autresParents=new Map([
+  ['Raymond ou Tors',['Pierre Tors','Joséphine Demelle']],
+  ['Bouclier et Sarrasin',['Pierre Bouclier']],
+  ['Angèle ou Héloïse Desfontaines',['Angèle']],
+  ['Thérèse ou Anne Rose',['Thérèse']]
+]);
+const germainsPossibles=new Map([
+  ['Beaujard et Naudet','Joseph Beaujard'],
+  ['Matignon et Maurice','Étienne Matignon'],
+  ['Moisse et Pineau','Anne Blandine Hurbin Moisse']
+]);
+const recherchesAlgerie=new Set(['Ramdane Loukkal','Lounès et Naït Amrouche','Lounnas et Lebik',
+  'Les Lami d’Aït-Chellala','Mouloud Segdi','Chabane Samar']);
 let debutTraits=0,pointsPistes=[];
 function proposer(p,nom,d){
   if(!p||!nom)return;
@@ -2385,6 +2412,19 @@ function proposer(p,nom,d){
   if(!groupe.includes(d))groupe.push(d)
 }
 for(const d of pistes){
+  const repere=ancetreParId.get(d.repere);
+  if(repere&&autresParents.has(d.titre)){
+    for(const nom of autresParents.get(d.titre))if(d.famille.some(o=>o.nom===nom))proposer(repere,nom,d);
+    continue
+  }
+  if(repere&&germainsPossibles.has(d.titre)){
+    const nom=germainsPossibles.get(d.titre);
+    if(d.famille.some(o=>o.nom===nom))fratriesPossibles.push({p:repere,membres:[{nom,dossier:d}]});
+    continue
+  }
+  if(repere&&recherchesAlgerie.has(d.titre)){
+    recherchesParente.push({p:repere,d});continue
+  }
   if(d.liens){
     for(const l of d.liens){
       const p=ancetreParId.get(l.enfant),parent=ancetreParId.get(l.parent);
@@ -2483,20 +2523,52 @@ function nomsPistes(){
   g.save();g.font=font;
   const limite=rz<1.35?(compact()?2:7):rz<2.2?14:60;
   const ecrits=[];
-  const ordre=pointsPistes.slice().sort((a,b)=>Math.hypot(b.x-W/2,b.y-H/2)-Math.hypot(a.x-W/2,a.y-H/2));
+  const priorite=z=>+autresParents.has(z.groupe[0].titre);
+  const ordre=pointsPistes.slice().sort((a,b)=>priorite(b)-priorite(a)||Math.hypot(b.x-W/2,b.y-H/2)-Math.hypot(a.x-W/2,a.y-H/2));
   for(const z of ordre){
     if(ecrits.length>=limite)break;
     const {x,y,groupe,a,r}=z;
     if(rz<1.35&&ecrits.some(o=>Math.hypot(o.x-x,o.y-y)<(compact()?80:125)))continue;
-    const w=g.measureText(a.nom).width+8;
+    const libelle=groupe[0].titre==='Raymond ou Tors'?a.nom+' (si Félicité Tors)':a.nom;
+    const w=g.measureText(libelle).width+8;
     for(const sens of (y<a.p.y-10?[-1,1]:[1,-1])){
       const m=y+sens*(r+14);
       if(x<w/2||x>W-w/2||m<12||m>H-12)continue;
       if(pointsPistes.some(o=>o!==z&&Math.abs(o.x-x)<w/2&&Math.abs(o.y-m)<10))continue;
       if(!free(x-w/2,m-10,w,20))continue;
-      text(a.nom,x,m+5,CREAM,still?1:clamp((performance.now()-debutTraits-a.p.g*17-630)/220),font);
+      text(libelle,x,m+5,CREAM,still?1:clamp((performance.now()-debutTraits-a.p.g*17-630)/220),font);
       ecrits.push(z);targets.push({x,y:m,w,h:20,groupe});break
     }
+  }
+  g.restore()
+}
+// Un nom à proximité de sa branche, sans trait de filiation ni bourgeon de fratrie.
+function dessinerRecherches(){
+  if(!pistesVisibles||!recherchesParente.length||avantLieux||tour||sel||morph<1||!$('lines').hidden)return;
+  const petit=compact(),font='500 '+(petit?12:14)+'px Figtree,sans-serif';
+  const legende='Parenté à vérifier',note='400 '+(petit?11:12)+'px Figtree,sans-serif';
+  g.save();
+  for(const [i,{p,d}] of recherchesParente.entries()){
+    if(grow<p.g+.65||p.x<0||p.y<0||p.x>W||p.y>H)continue;
+    const f=still?1:ease(clamp((performance.now()-debutTraits-i*65)/680));
+    g.font=font;
+    const w=Math.max(g.measureText(d.titre).width,petit?91:101)+12;
+    const angle=Math.atan2(p.y-ME.y,p.x-ME.x);
+    let place=null;
+    for(const r of (petit?[60,95,130,165]:[100,155,210,265,320])){
+      for(const a of [0,-.35,.35,-.7,.7,-1,1,-1.35,1.35]){
+        const x=clamp(p.x+Math.cos(angle+a)*r,w/2+5,W-w/2-5),y=p.y+Math.sin(angle+a)*r;
+        if(y<26||y>H-26||P.some(o=>Math.abs(o.x-x)<w/2&&Math.abs(o.y-y)<20))continue;
+        if(!free(x-w/2,y-20,w,40))continue;
+        place={x,y};break
+      }
+      if(place)break
+    }
+    if(!place)continue;
+    const {x,y}=place;
+    text(d.titre,x,y-2+(1-f)*6,p.col,f,font);
+    text(legende,x,y+13+(1-f)*6,CREAM,f*.8,note);
+    if(f>.6)targets.unshift({x,y,w,h:40,groupe:[d]})
   }
   g.restore()
 }
@@ -2660,6 +2732,10 @@ function zoomPoints(points,bottom){
 cv.addEventListener('pointermove',e=>{const r=cv.getBoundingClientRect();viseur=e.pointerType=='mouse'?[e.clientX-r.left,e.clientY-r.top]:null});
 cv.addEventListener('pointerleave',()=>viseur=null);
 const hit=(x,y)=>{
+  if(pistesVisibles&&fratries&&!tour&&!avantLieux){
+    const b=bourgeons.find(b=>b.o.dossier&&Math.hypot(b.x-x,b.y-y)<=Math.max(4,b.r));
+    if(b)return {bulle:b}
+  }
   const piste=viserPointPiste(x,y);if(piste)return piste;
   const label=targets.find(a=>Math.abs(a.x-x)<=a.w/2&&Math.abs(a.y-y)<=a.h/2);
   if(label)return label.person||label;
@@ -2691,6 +2767,7 @@ const up=e=>{
     }
     else if(pressed?.lieu)zoomPoints(pressed.lieu.points,90);
     else if(pressed?.branch!=null)zoomPoints(P.filter(p=>p.g>=2&&p.q==pressed.branch),compact()?175:90);
+    else if(pressed?.bulle?.o.dossier)voirPiste({dataset:{piste:pistes.indexOf(pressed.bulle.o.dossier)}});
     else if(pressed?.bulle)choose(pressed.bulle.p,true,pressed.bulle.o);
     else if(!avantLieux)choose(pressed,!!pressed);
   }
@@ -2813,12 +2890,15 @@ function ouvrirPistes(groupes){
   openLines(true,'pistes')
 }
 boutonListe.onclick=()=>ouvrirPistes(pistes);
+$('pistesAlgerie').textContent='Algérie · '+recherchesParente.length+' pistes';
+$('pistesAlgerie').onclick=()=>ouvrirPistes(recherchesParente.map(a=>a.d));
 $('montrerPistes').onclick=()=>{
   openLines(false);
   pistesVisibles=!pistesVisibles;
   $('montrerPistes').setAttribute('aria-pressed',pistesVisibles);
   $('montrerPistes').textContent=pistesVisibles?'Masquer':'Afficher les pistes';
   boutonListe.hidden=!pistesVisibles;
+  $('pistesAlgerie').hidden=!pistesVisibles||!recherchesParente.length;
   pointsPistes=[];debutTraits=performance.now();
   const cadre=fit(view);kfit=cadre.k;
   if(!moved&&!sel)goTo(cadre,650)
