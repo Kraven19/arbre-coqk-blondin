@@ -892,10 +892,10 @@ function draw(t,dt){
   const ly=p=>glass>.5&&p!=ME?p.y-p.ln.length*LH/2:p.y+(p==ME?16:clamp(12*k,3,13)+5);
   /* Plus on zoome, et plus une personne est près de l'endroit regardé, plus on en dit.
      L'endroit regardé est la souris, ou le centre de l'écran au doigt. Paliers :
-     rien · nom de famille · nom complet · dates · lieu et statut. */
+     rien · noms des lignées, une fois chacun · noms complets · dates · lieu et statut. */
   const vu=p=>grow>p.g+.6&&p.x>-40&&p.x<W+40&&p.y>-20&&p.y<H+20;
   const [fx,fy]=viseur||[W/2,H/2],rayon=Math.min(W,H)*.22;
-  const base=eclosion||rz<1.6?0:rz<3?1:rz<7?2:rz<16?3:4;
+  const base=eclosion||rz<1.35?0:rz<3.5?1:rz<8?2:rz<18?3:4;
   const dist=p=>Math.hypot(p.x-fx,p.y-fy);
   const lignes=(p,n)=>{if(p==ME)return [WHO];const l=[n>1?p.name:p.sn];if(p.yr&&(n>2||p==act))l.push(p.yr);
     if(!p.d.vivant&&n>3){if(p.pl)l.push(p.pl);if(p.ok<2)l.push(p.ok?'à confirmer':'hypothèse')}return l};
@@ -905,10 +905,11 @@ function draw(t,dt){
     if(!free(...b)){p.ln=avant;return false}
     montre.add(p);cnt++;targets.push({person:p,x:p.x,y:b[1]+b[3]/2,w:w+8,h:b[3]});return true};
   // d'abord la lignée choisie et le point de départ, puis du plus proche au plus lointain
-  const ordre=P.filter(vu).sort((a,b)=>(on.has(b)||b==ME)-(on.has(a)||a==ME)||dist(a)-dist(b));
+  // au palier des lignées, les plus fournies passent d'abord ; ensuite, les plus proches
+  const ordre=P.filter(vu).sort((a,b)=>(on.has(b)||b==ME)-(on.has(a)||a==ME)||(base==1?b.n-a.n:dist(a)-dist(b)));
   for(const p of ordre){if(cnt>=60)break;const choisi=on.has(p)||p==ME;
-    let n=base&&Math.min(4,base+(dist(p)<rayon?1:0));if(choisi)n=Math.max(n,2);
-    if(!n||(n==1&&(p.g>4||noms.has(p.sn))))continue;
+    let n=base&&Math.min(4,base+(base>1&&dist(p)<rayon?1:0));if(choisi)n=Math.max(n,2);
+    if(!n||(n==1&&!(p.head&&(p.n>6||p.g<5)&&!noms.has(p.sn))))continue;
     for(;n;n--)if(essaie(p,n)){noms.add(p.sn);break}}
   for(const p of P){const ok=montre.has(p);
     p.la=still?+ok:clamp(p.la+(ok?dt:-dt)/160);
