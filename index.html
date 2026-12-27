@@ -748,7 +748,7 @@ function layouts(){
     P.forEach(p=>{xy[p.i]=v==1?(p.g?(([x,y])=>[x*1.12,y-650])(pol(ang(p),rad(p))):[0,150]):
       v==2?[-p.g*hgt*asp/13,(p.u-leaves/2)*30+Math.sin(p.g*1.3+p.u*.05)*24]:
       v==3?[-p.g*hgt*asp/13,metroRow[p.i]*30]:pol(ang(p),rad(p))});
-    const anglesLibres=pistesVisibles&&(v===0||v===1)?ouvrirFeuillage(xy,v,A):null;
+    const anglesLibres=pistesVisibles?planAvecPistes(v,A,xy,asp):null;
     const direction=p=>anglesLibres?.[p.i]??ang(p);
     P.forEach(p=>{const[x,y]=xy[p.i],[cx,cy]=p.ch?xy[p.ch.i]:[x,y];let a=[x,y],b=[x,y],w=3;
       if(p.ch){
@@ -796,7 +796,7 @@ const T=(x,y)=>{
     if(spin.a){const c=spin.c,s=spin.s,u=x;x=u*c-y*s;y=u*s+y*c}}
   pt[0]=X(x);pt[1]=Y(y);
   return pt};
-const at=(i,t)=>{const o=i*S,c=P[i].ch.i*S,w=wt[3],x0=cur[c],y0=cur[c+1],ax=cur[o+2],ay=cur[o+3],bx=cur[o+4],by=cur[o+5],ex=cur[o+6],ey=cur[o+7];let x=0,y=0;
+const at=(i,t)=>{if(morph===1&&L[view].traces?.[i])return pointTrace(L[view].traces[i],t);const o=i*S,c=P[i].ch.i*S,w=wt[3],x0=cur[c],y0=cur[c+1],ax=cur[o+2],ay=cur[o+3],bx=cur[o+4],by=cur[o+5],ex=cur[o+6],ey=cur[o+7];let x=0,y=0;
   if(w<1){const m=1-t,a=m*m*m,b=3*m*m*t,d=3*m*t*t,e=t*t*t;x=(a*x0+b*ax+d*bx+e*ex)*(1-w);y=(a*y0+b*ay+d*by+e*ey)*(1-w)}
   if(w>0){const l=Math.hypot(ax-x0,ay-y0),m=Math.hypot(bx-ax,by-ay),n=Math.hypot(ex-bx,ey-by);let s=t*(l+m+n),q;
     if(s<=l){q=l?s/l:0;x+=w*mix(x0,ax,q);y+=w*mix(y0,ay,q)}else if(s<=l+m){q=m?(s-l)/m:0;x+=w*mix(ax,bx,q);y+=w*mix(ay,by,q)}else{q=n?(s-l-m)/n:0;x+=w*mix(bx,ex,q);y+=w*mix(by,ey,q)}}
@@ -2009,9 +2009,13 @@ function* placerFratries(A,v){
     if(!p.ch)continue;
     for(let k=1;k<8;k++){
       const t=k/8;
-      const coord=h=>v===3?mix(A[j+h],A[i+h],t):courbe(A[j+h],A[i+2+h],A[i+4+h],A[i+h],t);
+      const coord=h=>A.traces?A.traces[p.i][Math.round(20*t)*2+h]:v===3?mix(A[j+h],A[i+h],t):courbe(A[j+h],A[i+2+h],A[i+4+h],A[i+h],t);
       traits.push([coord(0)*s,coord(1)*s])
     }
+  }
+  for(const a of A.suite||[]){
+    points.push(a.pos.map(z=>z*s));
+    for(let i=2;i<a.trace.length;i+=4)traits.push([a.trace[i]*s,a.trace[i+1]*s])
   }
   for(let q=0;q<4;q++){
     const groupe=P.filter(p=>p.g>1&&p.q===q),lim=Math.max(...groupe.map(p=>p.g))*.45;
@@ -2170,7 +2174,7 @@ function draw(t,dt){
   if(wt[1]>.02){g.globalAlpha=wt[1];g.fillStyle='#092019';g.beginPath();g.ellipse(X(0),Y(330),1500*k,190*k,0,0,TAU);g.fill()}
   if(gal>.02){g.fillStyle='#eaf3e4';for(const[a,b,c]of stars){g.globalAlpha=gal*(.12+.4*c)*(quiet?1:.65+.35*Math.sin(t*.001*(1+c)+a*40));const x=((a*W-cam.x*k*.05*c)%W+W)%W,y=((b*H-cam.y*k*.05*c)%H+H)%H;g.fillRect(x,y,1+c,1+c)}}
   if(gal>.02){const x=X(0),y=Y(0),r=900*k,q=g.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,'rgba(243,246,234,.55)');q.addColorStop(.25,'rgba(180,215,190,.2)');q.addColorStop(1,'rgba(180,215,190,0)');g.globalAlpha=gal;g.fillStyle=q;g.beginPath();g.arc(x,y,r,0,TAU);g.fill()}
-  if(glass>.02)for(const p of P){const G=glass*clamp((grow-p.g)*1.4);if(!G||!p.g)continue;const a=p.lo/leaves*TAU+Math.PI/2,b=p.hi/leaves*TAU+Math.PI/2,r0=(p.g*RING-RING/2)*k,r1=r0+RING*k*G,cx=X(0),cy=Y(0);
+  if(glass>.02)for(const p of P){const G=glass*clamp((grow-p.g)*1.4);if(!G||!p.g)continue;const a=secteur(p)[0]*TAU+Math.PI/2,b=secteur(p)[1]*TAU+Math.PI/2,r0=(p.g*RING-RING/2)*k,r1=r0+RING*k*G,cx=X(0),cy=Y(0);
     if(rz>2.5){const o=p.i*S,x=X(cur[o]),y=Y(cur[o+1]),m=Math.max(RING*k,(b-a)*r1);if(x<-m||x>W+m||y<-m||y>H+m)continue}
     const sh=(p.ok==2?.86:p.ok?.66:.34+.05*((p.i*7)%4))+(quiet?0:.12*Math.sin(t*.0009-p.g*.55+(a+b)));
     g.beginPath();g.arc(cx,cy,r1,a,b);g.arc(cx,cy,Math.max(0,r0),b,a,true);g.closePath();g.fillStyle=p.g<2?'#dfe6d2':p.col;g.globalAlpha=glass*(act?on.has(p)?1:.16:clamp(sh,.25,1));g.fill();
@@ -2193,7 +2197,8 @@ function draw(t,dt){
     T(cur[c],cur[c+1]);const x0=pt[0],y0=pt[1];T(cur[o+6],cur[o+7]);const x3=pt[0],y3=pt[1],M=60+300*k;
     if(Math.max(x0,x3)<-M||Math.min(x0,x3)>W+M||Math.max(y0,y3)<-M||Math.min(y0,y3)>H+M)continue;
     g.strokeStyle=p.col;g.globalAlpha=(act&&!z?.16:(gal>.5&&!z?.6:.95)*(z||p.ok==2?1:p.ok?.8:.58))*(1-glass);g.lineWidth=Math.max(z?2.6:.7+wt[3]*.9,cur[o+8]*k);g.beginPath();
-    if(plain){g.moveTo(x0,y0);const a=T(cur[o+2],cur[o+3])[0],b=pt[1],c=T(cur[o+4],cur[o+5])[0],d=pt[1];if(wt[3])g.lineTo(a,b),g.lineTo(c,d),g.lineTo(x3,y3);else g.bezierCurveTo(a,b,c,d,x3,y3)}
+    if(morph===1&&L[view].traces)tracerSuite(L[view].traces[p.i],gr);
+    else if(plain){g.moveTo(x0,y0);const a=T(cur[o+2],cur[o+3])[0],b=pt[1],c=T(cur[o+4],cur[o+5])[0],d=pt[1];if(wt[3])g.lineTo(a,b),g.lineTo(c,d),g.lineTo(x3,y3);else g.bezierCurveTo(a,b,c,d,x3,y3)}
     else for(let j=0;j<=14;j++){at(p.i,j/14*gr);j?g.lineTo(pt[0],pt[1]):g.moveTo(pt[0],pt[1])}
     const doute=pistesVisibles&&!tour&&!avantLieux&&raccords.has(p.ch.id+'|'+p.id);
     if(doute){g.setLineDash([5,4]);g.strokeStyle='#ffcf79';g.lineWidth=Math.max(2,g.lineWidth)}
@@ -2203,7 +2208,7 @@ function draw(t,dt){
       g.globalAlpha=.27;g.strokeStyle=reflet;g.lineWidth=clamp(g.lineWidth*.23,1,2.4);g.stroke()
     }}
   // Raccord discret, sous les points. Les deux parents empruntent un même tronc.
-  for(const {parent:p,enfant:e} of liensSecondaires){
+  for(const [numero,{parent:p,enfant:e}] of liensSecondaires.entries()){
     const gr=clamp(grow-Math.max(p.g,e.g)+1);if(!gr)continue;
     const i=p.i*S,j=e.i*S,hi=on.has(p)||act===e;
     T(cur[j],cur[j+1]);const x=pt[0],y=pt[1];
@@ -2216,6 +2221,11 @@ function draw(t,dt){
     g.strokeStyle=glass>.5?CREAM:e.col;g.globalAlpha=gr*(hi?.94:act?.1:.46);
     g.lineWidth=hi?2.6:clamp(k*3,.85,2);
     g.beginPath();
+    const chemin=morph===1&&L[view].raccords?.[numero];
+    if(chemin){
+      for(let j=0;j<chemin.length;j+=2){T(chemin[j],chemin[j+1]);if(j)g.lineTo(pt[0],pt[1]);else g.moveTo(pt[0],pt[1])}
+      g.stroke();continue
+    }
     if(autres[0].parent===p){
       g.moveTo(x,y);
       if(wt[3]===1)g.lineTo(m,y),g.lineTo(m,n);
@@ -2230,8 +2240,8 @@ function draw(t,dt){
   for(const p of P){const o=p.i*S,gr=clamp((grow-p.g)*1.6);T(cur[o],cur[o+1]);const x=p.x=pt[0],y=p.y=pt[1];if(!gr||x<-60||x>W+60||y<-60||y>H+60)continue;
     const hi=on.has(p),me=p==ME,r=(me?Math.max(6,15*k):clamp(12*k,1.1,13))*(hi?1.35:1)*gr,al=act&&!hi?.25:1;
     const choisi=p===sel;
-    if(glass>.5&&!me){if(choisi){g.globalAlpha=1;g.lineWidth=3;g.strokeStyle='#fff';const cx=X(0),cy=Y(0),a=p.lo/leaves*TAU+Math.PI/2,b=p.hi/leaves*TAU+Math.PI/2;g.beginPath();g.arc(cx,cy,(p.g+.5)*RING*k,a,b);g.arc(cx,cy,(p.g-.5)*RING*k,b,a,true);g.closePath();g.stroke()}continue}
-    if(wt[1]>.05&&!ancetreParId.has(p.d.pere)&&!ancetreParId.has(p.d.mere)){g.fillStyle=p.col;const l=52*k*wt[1]*gr;for(let j=0;j<3;j++){const a=(p.i*1.7+j*2.1)+(quiet?0:Math.sin(t*.0013+p.i)*.16);g.beginPath();g.ellipse(x+Math.cos(a)*l*.7,y+Math.sin(a)*l*.7,l,l*.46,a,0,TAU);g.globalAlpha=(act&&!hi?.12:.62+j*.13);g.fill()}}
+    if(glass>.5&&!me){if(choisi){g.globalAlpha=1;g.lineWidth=3;g.strokeStyle='#fff';const cx=X(0),cy=Y(0),a=secteur(p)[0]*TAU+Math.PI/2,b=secteur(p)[1]*TAU+Math.PI/2;g.beginPath();g.arc(cx,cy,(p.g+.5)*RING*k,a,b);g.arc(cx,cy,(p.g-.5)*RING*k,b,a,true);g.closePath();g.stroke()}continue}
+    if(wt[1]>.05&&!(pistesVisibles&&propositions.some(a=>a.p===p))&&!ancetreParId.has(p.d.pere)&&!ancetreParId.has(p.d.mere)){g.fillStyle=p.col;const l=52*k*wt[1]*gr;for(let j=0;j<3;j++){const a=(p.i*1.7+j*2.1)+(quiet?0:Math.sin(t*.0013+p.i)*.16);g.beginPath();g.ellipse(x+Math.cos(a)*l*.7,y+Math.sin(a)*l*.7,l,l*.46,a,0,TAU);g.globalAlpha=(act&&!hi?.12:.62+j*.13);g.fill()}}
     if(gal>.05&&!me){const tw=quiet?1:.75+.25*Math.sin(t*.002+p.i*2.1);g.fillStyle=p.col;g.globalAlpha=al*gal*.2*tw;g.beginPath();g.arc(x,y,r*2.8+1.5,0,TAU);g.fill()}
     g.globalAlpha=al;g.beginPath();g.arc(x,y,r,0,TAU);
     if(!me&&gal<.5&&(!p.ok||wt[3]>.5)){g.fillStyle='#0d2b24';g.fill();g.lineWidth=r>3?Math.max(1.4,r*.3):Math.max(.7,r*.45);g.strokeStyle=wt[3]>.5&&p.ok?CREAM:p.col;g.stroke()}
@@ -2270,6 +2280,13 @@ function draw(t,dt){
     x=clamp(x,w/2+3,W-w/2-3);
     for(let t=0;t<6;t++)for(const o of REG.slice(0,q)){const ox=(w+o.lw)/2-Math.abs(x-o.lab[0]),oy=54-Math.abs(y-o.lab[1]);if(ox>0&&oy>0){const shifted=x+ox*(x<o.lab[0]?-1:1);if(ox<oy*1.5&&shifted>w/2&&shifted<W-w/2)x=shifted;else y+=oy*(y<o.lab[1]?-1:1)}}
     x=clamp(x,w/2+3,W-w/2-3);
+    if(pointsPistes.length){
+      recherche:for(let d=0;d<190;d+=8)for(const [dx,dy] of [[-d,0],[d,0],[0,d],[0,-d],[-d,d],[-d,-d],[d,d],[d,-d]]){
+        const u=x+dx,v=y+dy;
+        if(u<w/2||u>W-w/2||v<28||v>H-26)continue;
+        if(free(u-w/2,v-28,w,54)){x=u;y=v;boxes.pop();break recherche}
+      }
+    }
     r.lab=[x,y,all,b0];r.lw=w;boxes.push([x-w/2,y-28,w,54]);
     if(far>.25)targets.push({branch:q,x,y:y-1,w,h:54})});
   const lvl=rz<2.2?0:rz<5?1:rz<11?2:3,LH=16;let cnt=0;
@@ -2517,63 +2534,182 @@ for(const d of pistes){
     proposer(p,o.nom,d)
   }
 }
-function ouvrirFeuillage(xy,v,A){
-  const vivant=v===1,cy=vivant?-650:0,ratio=vivant?1.12:1;
-  const angles=P.map(p=>vivant?mix(-Math.PI*1.06,Math.PI*.06,ramure[p.i]):cercle[p.i]*TAU+Math.PI/2);
-  const position=(t,r)=>[ratio*Math.cos(t)*r,cy+Math.sin(t)*r];
-  const suite=new Map();
-  for(let g=1;g<=MAXG+1;g++){
-    const ajouts=propositions.filter(a=>a.p.g===g-1);
-    if(!ajouts.length)continue;
-    const rayon=vivant?170+165*g:RING*g;
-
-    const ligne=P.filter(p=>p.g===g).map(p=>({p,cible:angles[p.i]}));
-    for(const a of ajouts)ligne.push({a,cible:angles[a.p.i]});
-    ligne.sort((a,b)=>a.cible-b.cible);
-    const base=vivant?-Math.PI*1.06:(ligne[0].cible+ligne.at(-1).cible-TAU)/2;
-    const fin=vivant?Math.PI*.06:base+TAU;
-    let pas=Math.min(85/rayon,(fin-base)/(ligne.length+1));
-    for(let i=0;i<18;i++){
-      repartir(ligne,pas,base+pas/2,fin-pas/2);
-      if(ligne.every(o=>!o.p||Math.abs(o.angle-o.cible)*rayon<=88))break;
-      pas*=.91
+/* Le plan temporaire inclut les pistes dans le calcul des emplacements.
+   Seuls les nœuds de dessin sont ajoutés. P, les parents et les compteurs restent intacts. */
+/* Un parent peut être commun à deux lignées. Si le raccord direct traverse un
+   rameau provisoire, contourner sa pointe par le plus court chemin libre. */
+function raccorderLignees(A,xy){
+  const obstacles=A.suite.map(({trace:t})=>{
+    const xs=[],ys=[];
+    for(let i=0;i<t.length;i+=2){xs.push(t[i]);ys.push(t[i+1])}
+    return {t,x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)}
+  });
+  function passage(x,y){
+    for(const {t,x0,x1,y0,y1} of obstacles){
+      if(x<x0-12||x>x1+12||y<y0-12||y>y1+12)continue;
+      for(let j=0;j<40;j+=2){
+        const u=t[j+2]-t[j],v=t[j+3]-t[j+1];
+        const z=clamp(((x-t[j])*u+(y-t[j+1])*v)/(u*u+v*v||1));
+        if((x-t[j]-z*u)**2+(y-t[j+1]-z*v)**2<144)return false
+      }
     }
-    for(const o of ligne){
-      if(o.a){suite.set(o.a,position(o.angle,rayon));continue}
-      const i=o.p.i,[x,y]=xy[i];angles[i]=o.angle;
-      xy[i]=position(o.angle,Math.hypot(x/ratio,y-cy))
+    return true
+  }
+  const noeuds=[];
+  for(const {t} of obstacles)for(const k of [0,20,40]){
+    for(let j=0;j<8;j++){
+      const x=t[k]+24*Math.cos(j*TAU/8),y=t[k+1]+24*Math.sin(j*TAU/8);
+      if(passage(x,y))noeuds.push([x,y])
     }
   }
-  A.suite=propositions.map(a=>({...a,pos:suite.get(a)}));
-  return angles
-}
-function extensions(v){
-  const A=L[v];
-  if(A.suite)return A.suite;
-  const occ=P.map(p=>[A[p.i*S],A[p.i*S+1]]);
-  const suite=[],horizontal=v===2||v===3;
-  const pas=horizontal?leaves*30*clamp(W/Math.max(200,H-210),.55,2.1)/13:0;
-  for(const a of propositions){
-    const p=a.p,[x,y]=occ[p.i],cy=v===1?-650:0;
-    const angle=Math.atan2(y-cy,x)+(v===4?.27:0);
-    const rayon=v===1?170+(p.g+1)*165:v===4?110+(p.g+1)*190:(p.g+1)*RING;
-    const proches=propositions.filter(b=>b.p===p),rang=proches.indexOf(a);
-    const ecart=horizontal?30:Math.min(92,rayon*.12);
-    let pos,score=-Infinity;
-    for(let j=0;j<23;j++){
-      const delta=(rang-(proches.length-1)/2+(j%2?1:-1)*Math.ceil(j/2))*ecart;
-      const t=angle+delta/rayon;
-      const X=horizontal?x-pas:Math.cos(t)*rayon,Y=horizontal?y+delta:cy+Math.sin(t)*rayon;
-      let libre=ecart;
-      for(const [u,w] of occ)libre=Math.min(libre,Math.hypot(X-u,Y-w));
-      const note=libre-j*ecart*.035;
-      if(note>score){pos=[X,Y];score=note}
-      if(libre>=ecart*.96)break
+  function libre([x,y],[u,v]){
+    const a=u-x,b=v-y;
+    for(const {t,x0,x1,y0,y1} of obstacles){
+      if(Math.max(x,u)<x0-10||Math.min(x,u)>x1+10||Math.max(y,v)<y0-10||Math.min(y,v)>y1+10)continue;
+      const z=clamp(((t[40]-x)*a+(t[41]-y)*b)/(a*a+b*b||1));
+      if((x+a*z-t[40])**2+(y+b*z-t[41])**2<100)return false;
+      for(let j=0;j<40;j+=2){
+        const c=t[j+2]-t[j],d=t[j+3]-t[j+1],det=a*d-b*c;
+        if(!det)continue;
+        const h=t[j]-x,k=t[j+1]-y,f=(h*d-k*c)/det,s=(h*b-k*a)/det;
+        if(f>1e-6&&f<1-1e-6&&s>=0&&s<=1)return false
+      }
     }
-    occ.push(pos);suite.push({...a,pos})
+    return true
   }
-  return A.suite=suite
+  const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+  return liensSecondaires.map(({enfant:e,parent:p})=>{
+    const a=xy[e.i],b=xy[p.i];
+    if(libre(a,b))return [...a,...b];
+    const d=distance(a,b),via=noeuds.filter(n=>distance(a,n)+distance(n,b)<d+700);
+    // Recherche A* sur les détours visibles. Aucune modification du graphe familial.
+    const options=[a,b,...via],cout=options.map(()=>Infinity),avant=[],clos=new Set();
+    cout[0]=0;
+    for(;;){
+      let i=-1,min=Infinity;
+      for(let j=0;j<options.length;j++)if(!clos.has(j)&&cout[j]<min){
+        const estime=cout[j]+distance(options[j],b);
+        if(estime<min){min=estime;i=j}
+      }
+      if(i<0)return null;
+      if(i===1){
+        const ligne=[];
+        for(let j=1;j!=null;j=avant[j])ligne.unshift(...options[j]);
+        return ligne
+      }
+      clos.add(i);
+      for(let j=1;j<options.length;j++)if(!clos.has(j)){
+        const c=cout[i]+distance(options[i],options[j]);
+        if(c<cout[j]&&libre(options[i],options[j])){cout[j]=c;avant[j]=i}
+      }
+    }
+  })
 }
+function planAvecPistes(v,A,xy,asp){
+  const rangs=Array.from({length:MAXG+2},()=>[]);
+  const noeuds=P.map(p=>({p,g:p.g,suite:[]}));
+  for(const n of noeuds)if(n.p.ch){
+    n.bas=noeuds[n.p.ch.i];n.bas.suite.push(n)
+  }
+  const ajouts=propositions.map(a=>{
+    const bas=noeuds[a.p.i],n={a,g:a.p.g+1,bas,suite:[]};
+    bas.suite.push(n);return n
+  });
+  const vivant=v===1,horizontal=v===2||v===3,spirale=v===4;
+  const ordre=p=>v===0?cercle[p.i]:v===3?metroRow[p.i]:p.u;
+  // Conserver l'ordre des sous-arbres, y compris les rameaux retournés.
+  let largeur=0;
+  function mesurer(n){
+    rangs[n.g].push(n);n.lo=largeur;
+    if(n.suite.length){
+      n.suite.sort((a,b)=>a.a||b.a?Number(!!a.a)-Number(!!b.a):ordre(a.p)-ordre(b.p));
+      for(const enfant of n.suite)mesurer(enfant)
+    }else{
+      const p=n.p||n.bas.p;
+      largeur+=horizontal?1:Math.max(1,slot[p.q]||1)
+    }
+    n.hi=largeur;n.milieu=(n.lo+n.hi)/2;
+  }
+  mesurer(noeuds[0]);
+  const rayon=g=>g?(vivant?170+165*g:spirale?110+190*g:RING*g):0;
+  const debut=vivant?-Math.PI*1.06:spirale?1.57:Math.PI/2;
+  const ouverture=vivant?Math.PI*1.12:TAU;
+  const pasX=largeur*30*asp/13;
+  for(const rang of rangs)for(const n of rang){
+    const t=n.milieu/largeur;
+    n.initial=n.angle=v===0&&n.p?Math.PI/2+TAU*cercle[n.p.i]:
+      vivant&&n.p?mix(debut,debut+ouverture,ramure[n.p.i]):debut+t*ouverture;
+    if(n.a&&v!==5)n.initial=n.angle=n.bas.angle;
+    if(v===0||vivant)n.initial=n.angle=mix(n.initial,debut+t*ouverture,.43);
+  }
+  // Chaque rang hérite de l’ordre du précédent. Répartir le déplacement
+  // des deux côtés et le transmettre aux rangs voisins sans les inverser.
+  if(!horizontal&&v!==5)for(let tour=0;tour<10;tour++){
+    for(let i=1;i<rangs.length;i++){
+      const g=tour%2?rangs.length-i:i,rang=rangs[g];
+      if(!rang.length)continue;
+      for(const n of rang){
+        const poids=n.a?.45:1.6;
+        let s=n.initial*poids,w=poids;
+        if(g>1){s+=n.bas.angle;w++}
+        if(n.suite.length){
+          s+=(n.suite[0].angle+n.suite.at(-1).angle)/2;w++
+        }
+        n.cible=w?s/w:n.initial
+      }
+      const pas=Math.min(ouverture/(rang.length+.5),(vivant?68:g<7?145:82)/rayon(g));
+      repartir(rang,pas,debut+pas/2,debut+ouverture-pas/2)
+    }
+  }
+  // Dans le métro, une voie horizontale traverse la famille et chaque
+  // bifurcation dispose de sa propre rangée à l'intérieur de son intervalle.
+  function voie(n){
+    if(n.ligne!=null)return n.ligne;
+    const direct=n.suite.find(o=>o.p&&o.p===n.p?.fa);
+    return n.ligne=direct?voie(direct):n.suite.length?voie(n.suite[0]):n.milieu
+  }
+  const position=(g,a)=>[Math.cos(a)*rayon(g)*(vivant?1.12:1),Math.sin(a)*rayon(g)-(vivant?650:0)];
+  for(const rang of rangs)for(const n of rang){
+    if(spirale)n.angle+=.27*n.g;
+    n.pos=horizontal?[-n.g*pasX,((v===3?voie(n):n.milieu)-largeur/2)*30]:
+      vivant&&!n.g?[0,150]:position(n.g,n.angle);
+    if(n.p)xy[n.p.i]=n.pos
+  }
+  // Même progression entre deux générations pour les traits pleins et les pointillés.
+  // Deux courbes gardent ainsi leur ordre tout le long de leur trajet.
+  function chemin(n){
+    if(!n.bas)return null;
+    const b=n.bas,[x,y]=b.pos,[X,Y]=n.pos,pts=[x,y];
+    for(let i=1;i<20;i++){
+      const t=i/20,s=t*t*(3-2*t);
+      if(horizontal){
+        const q=v===3?.18*t+.82*clamp((t-.35)/.30):s;
+        pts.push(mix(x,X,t),mix(y,Y,q))
+      }else if(!b.g)pts.push(mix(x,X,t),mix(y,Y,t));
+      else{
+        const r=mix(rayon(b.g),rayon(n.g),t),a=mix(b.angle,n.angle,spirale?.6*t+.4*s:s);
+        pts.push(Math.cos(a)*r*(vivant?1.12:1),Math.sin(a)*r-(vivant?650:0))
+      }
+    }
+    pts.push(X,Y);return pts
+  }
+  A.traces=noeuds.map(chemin);
+  A.suite=ajouts.map(n=>({...n.a,pos:n.pos,trace:chemin(n)}));
+  A.raccords=raccorderLignees(A,xy);
+  A.secteurs=noeuds.map(n=>[n.lo/largeur,n.hi/largeur]);
+  return noeuds.map(n=>n.angle)
+}
+function extensions(v){return L[v].suite||[]}
+function pointTrace(tr,t){
+  const z=clamp(t)*20,i=Math.min(19,Math.floor(z)),k=i*2;
+  return T(mix(tr[k],tr[k+2],z-i),mix(tr[k+1],tr[k+3],z-i))
+}
+function tracerSuite(tr,f=1){
+  const [x,y]=T(tr[0],tr[1]);g.moveTo(x,y);
+  for(let i=1;i<=20*f;i++){T(tr[2*i],tr[2*i+1]);g.lineTo(pt[0],pt[1])}
+  if(f<1){pointTrace(tr,f);g.lineTo(pt[0],pt[1])}
+}
+function secteur(p){return L[5].secteurs?.[p.i]||[p.lo/leaves,p.hi/leaves]}
 function cadrePistes(v){
   const limites=[...L[v].fit];
   if(pistesVisibles)for(const {pos:[x,y]} of extensions(v)){
@@ -2581,6 +2717,17 @@ function cadrePistes(v){
     limites[2]=Math.max(limites[2],x+40);limites[3]=Math.max(limites[3],y+40)
   }
   return limites
+}
+// Réserver les segments visibles dans les coordonnées du texte, après zoom et rotation.
+function reserverTrace(tr,dest){
+  if(!tr)return;
+  let [x,y]=T(tr[0],tr[1]);
+  for(let i=2;i<tr.length;i+=2){
+    const [u,v]=T(tr[i],tr[i+1]);
+    if(Math.max(x,u)>=0&&Math.min(x,u)<=W&&Math.max(y,v)>=0&&Math.min(y,v)<=H)
+      dest.push([Math.min(x,u)-1,Math.min(y,v)-1,Math.abs(x-u)+2,Math.abs(y-v)+2]);
+    x=u;y=v
+  }
 }
 function dessinerPistes(act){
   pointsPistes=[];
@@ -2593,37 +2740,14 @@ function dessinerPistes(act){
     const [x,y]=T(...pos),u=p.x,v=p.y;
     const f=ease(clamp((age-p.g*17)/760));
     if(!f)continue;
-    const horizontal=view===2||view===3,dx=x-u,dy=y-v;
-    const angle=Math.atan2(v-Y(view===1?-650:0),u-X(0));
-    const pas=Math.min(100*k,Math.hypot(dx,dy)*.48);
-    let ax=horizontal?u+dx*.5:u+Math.cos(angle)*pas,ay=horizontal?v:v+Math.sin(angle)*pas;
-    let bx=horizontal?ax:x-Math.cos(angle)*pas,by=horizontal?y:y-Math.sin(angle)*pas;
-   if(view===0||view===5){
-     const theta=Math.atan2(y-Y(0),x-X(0)),m=(p.g+.5)*RING*k;
-     ax=X(0)+m*Math.cos(angle);ay=Y(0)+m*Math.sin(angle);
-     bx=X(0)+m*Math.cos(theta);by=Y(0)+m*Math.sin(theta)
-   }else if(view===1){
-     const theta=Math.atan2(y-Y(-650),(x-X(0))/1.12);
-     bx=x-70*k*Math.cos(theta);by=y-70*k*Math.sin(theta)
-   }else if(view===3){
-     const h=Math.sign(dy)*Math.min(24*k,Math.abs(dy)/2);
-     ax=u;ay=y-h;bx=u-Math.min(24*k,Math.abs(dx)/2);by=y
-   }
     g.globalAlpha=act&&act!==p?.32:1;
     g.strokeStyle='#ffcf79';g.lineWidth=clamp(3*k,1.25,2.5);
     g.save();g.beginPath();g.rect(0,0,W,H);g.moveTo(u+r,v);g.arc(u,v,r,0,TAU);g.clip("evenodd");
-    g.setLineDash([3,4]);g.beginPath();g.moveTo(u,v);
-    if(view===3){
-      g.lineTo(mix(u,ax,clamp(f*3)),v);
-      if(f>1/3)g.lineTo(ax,mix(v,y,clamp(f*3-1)));
-      if(f>2/3)g.lineTo(mix(ax,x,clamp(f*3-2)),y)
-    }else{
-      const cx=mix(u,ax,f),cy=mix(v,ay,f);
-      const ex=mix(cx,mix(ax,bx,f),f),ey=mix(cy,mix(ay,by,f),f);
-      g.bezierCurveTo(cx,cy,ex,ey,mix(ex,mix(mix(ax,bx,f),mix(bx,x,f),f),f),mix(ey,mix(mix(ay,by,f),mix(by,y,f),f),f))
-    }
+    g.setLineDash([3,4]);g.beginPath();tracerSuite(a.trace,f);
     g.stroke();g.restore();
+    reserverTrace(a.trace,boxes);
     if(f<.84||x<0||y<0||x>W||y>H)continue;
+    boxes.push([x-r-2,y-r-2,2*r+4,2*r+4]);
     g.beginPath();g.arc(x,y,r*clamp((f-.84)/.16),0,TAU);
     g.fillStyle=view===2?CREAM:view===3?'#0d2b24':p.col;g.fill();
     if(view===3||r>3){g.lineWidth=view===3?Math.max(.8,r*.3):2;g.strokeStyle=view===3?CREAM:'#0d2b24';g.stroke()}
@@ -2636,22 +2760,30 @@ function nomsPistes(){
   const font='500 14px Figtree,sans-serif',rz=cam.k/kfit;
   g.save();g.font=font;
   const limite=rz<1.35?(compact()?2:7):rz<2.2?14:60;
-  const ecrits=[];
+  const ecrits=[],obstacles=[];
+  for(const p of [...P,...bourgeons]){
+    const d=p.r||clamp(12*cam.k,2,13);
+    obstacles.push([p.x-d,p.y-d,2*d,2*d])
+  }
+  if(view!==5)for(const tr of [...L[view].traces,...L[view].raccords])reserverTrace(tr,obstacles);
   const priorite=z=>z.a.recherche?2:+autresParents.has(z.groupe[0].titre);
   const ordre=pointsPistes.slice().sort((a,b)=>priorite(b)-priorite(a)||Math.hypot(b.x-W/2,b.y-H/2)-Math.hypot(a.x-W/2,a.y-H/2));
   for(const z of ordre){
     if(ecrits.length>=limite)break;
     const {x,y,groupe,a,r}=z;
     if(rz<1.35&&ecrits.some(o=>Math.hypot(o.x-x,o.y-y)<(compact()?80:125)))continue;
-    const libelle=a.recherche?a.nom+' · Parenté à vérifier':groupe[0].titre==='Raymond ou Tors'?a.nom+' (si Félicité Tors)':a.nom;
-    const w=g.measureText(libelle).width+8;
-    for(const sens of (a.recherche?[y<a.p.y?-1:1]:y<a.p.y-10?[-1,1]:[1,-1])){
-      const m=y+sens*(r+14);
-      if(x<w/2||x>W-w/2||m<12||m>H-12)continue;
-      if(pointsPistes.some(o=>o!==z&&Math.abs(o.x-x)<w/2&&Math.abs(o.y-m)<10))continue;
-      if(!free(x-w/2,m-10,w,20))continue;
-      text(libelle,x,m+5,CREAM,still?1:clamp((performance.now()-debutTraits-a.p.g*17-630)/220),font);
-      ecrits.push(z);targets.push({x,y:m,w,h:20,groupe});break
+    const note=a.recherche?'Parenté à vérifier':groupe[0].titre==='Raymond ou Tors'?'si Félicité Tors':'';
+    g.font=font;
+    const w=Math.max(g.measureText(a.nom).width,g.measureText(note).width)+8,h=note?36:20;
+    const dx=(x<a.p.x?-1:1)*(r+w/2+4),dy=(y<a.p.y?-1:1)*(r+h/2+4);
+    for(const [u,m] of [[x,y+dy],[x+dx,y],[x,y-dy],[x-dx,y],[x+dx,y+dy],[x+dx,y-dy],[x-dx,y+dy],[x-dx,y-dy]]){
+      const l=u-w/2,t=m-h/2;
+      if(l<0||l+w>W||t<0||t+h>H)continue;
+      if(obstacles.some(([a,b,c,d])=>l<a+c&&l+w>a&&t<b+d&&t+h>b)||!free(l,t,w,h))continue;
+      const alpha=still?1:clamp((performance.now()-debutTraits-a.p.g*17-630)/220);
+      text(a.nom,u,t+15,CREAM,alpha,font);
+      if(note)text(note,u,t+30,CREAM,alpha*.85,'500 12px Figtree,sans-serif');
+      ecrits.push(z);targets.push({x:u,y:m,w,h,groupe});break
     }
   }
   g.restore()
@@ -2831,7 +2963,7 @@ const hit=(x,y)=>{
   }
   if(bulle&&!P.some(p=>Math.hypot(x-p.x,y-p.y)<distMin))return {bulle};
   let b=null,m=22;
-  if(view==5&&morph==1){const u=(x-W/2)/cam.k+cam.x,v=(y-H/2)/cam.k+cam.y,gen=Math.round(Math.hypot(u,v)/RING),a=((Math.atan2(v,u)-Math.PI/2)/TAU+2)%1*leaves;return P.find(p=>p.g==gen&&a>=p.lo&&a<p.hi)||null}
+  if(view==5&&morph==1){const u=(x-W/2)/cam.k+cam.x,v=(y-H/2)/cam.k+cam.y,gen=Math.round(Math.hypot(u,v)/RING),a=((Math.atan2(v,u)-Math.PI/2)/TAU+2)%1*leaves;return P.find(p=>p.g==gen&&a>=secteur(p)[0]*leaves&&a<secteur(p)[1]*leaves)||null}
   for(const p of P){const d=Math.hypot(x-p.x,y-p.y)-(p==ME?6:0);if(d<m){m=d;b=p}}return b};
 const pan=(dx,dy)=>{cam.x-=dx/cam.k;cam.y-=dy/cam.k};
 const pos=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
@@ -2983,10 +3115,10 @@ $('montrerPistes').onclick=()=>{
   $('montrerPistes').textContent=pistesVisibles?'Masquer':'Afficher les pistes';
   boutonListe.hidden=!pistesVisibles;
   $('pistesAlgerie').hidden=!pistesVisibles||!recherchesParente.length;
-  pointsPistes=[];debutTraits=performance.now();
-  from.set(cur);wf=[...wt];layouts();
+  pointsPistes=[];
+  from.set(cur);wf=[...wt];layouts();debutTraits=performance.now();
   if(still){cur.set(L[view]);morph=1;wt=only(view)}
-  else if(view===0||view===1){
+  else{
     dureeVue=620;mt=debutTraits;morph=0;debutTraits+=620
   }
   const cadre=fit(view);kfit=cadre.k;
