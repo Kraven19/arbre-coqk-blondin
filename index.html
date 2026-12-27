@@ -2615,33 +2615,91 @@ function nomsPistes(){
   }
   g.restore()
 }
-// Un nom à proximité de sa branche, sans trait de filiation ni bourgeon de fratrie.
+// Chaque dossier part de son repère. Ce tracé ne modifie ni les générations ni les parents.
 function dessinerRecherches(){
   if(!pistesVisibles||!recherchesParente.length||avantLieux||tour||sel||morph<1||!$('lines').hidden)return;
   const petit=compact(),font='500 '+(petit?12:14)+'px Figtree,sans-serif';
   const legende='Parenté à vérifier',note='400 '+(petit?11:12)+'px Figtree,sans-serif';
+  const rayon=clamp(12*cam.k,2.4,13),poses=[];
   g.save();
   for(const [i,{p,d}] of recherchesParente.entries()){
     if(grow<p.g+.65||p.x<0||p.y<0||p.x>W||p.y>H)continue;
-    const f=still?1:ease(clamp((performance.now()-debutTraits-i*65)/680));
+    const f=still?1:ease(clamp((performance.now()-debutTraits-i*55)/760));
     g.font=font;
     const w=Math.max(g.measureText(d.titre).width,petit?91:101)+12;
     const angle=Math.atan2(p.y-ME.y,p.x-ME.x);
     let place=null;
-    for(const r of (petit?[60,95,130,165]:[100,155,210,265,320])){
-      for(const a of [0,-.35,.35,-.7,.7,-1,1,-1.35,1.35]){
+    const degage=(x,y)=>x>rayon+3&&x<W-rayon-3&&y>rayon+3&&y<H-rayon-3&&
+      Math.hypot(x-p.x,y-p.y)>Math.max(20,rayon*3)&&
+      !P.some(o=>Math.abs(o.x-x)<rayon*2+4&&Math.abs(o.y-y)<rayon*2+4)&&
+      !pointsPistes.some(o=>Math.hypot(o.x-x,o.y-y)<20)&&
+      !bourgeons.some(o=>Math.hypot(o.x-x,o.y-y)<o.r+rayon+3)&&
+      !boxes.some(([a,b,l,h])=>x>a-rayon-2&&x<a+l+rayon+2&&y>b-rayon-2&&y<b+h+rayon+2);
+    // Chercher d'abord un trajet dégagé. Garder la première place possible
+    // si le repère est entouré de noms, et protéger ces noms au tracé.
+    let secours=null;
+    for(const r of (petit?[60,95,130,165,200]:[100,155,210,265,320])){
+      for(const a of [0,-.35,.35,-.7,.7,-1,1,-1.35,1.35,-1.7,1.7,-2.05,2.05]){
         const x=clamp(p.x+Math.cos(angle+a)*r,w/2+5,W-w/2-5),y=p.y+Math.sin(angle+a)*r;
-        if(y<26||y>H-26||P.some(o=>Math.abs(o.x-x)<w/2&&Math.abs(o.y-y)<20))continue;
-        if(!free(x-w/2,y-20,w,40))continue;
-        place={x,y};break
+        if(y<26||y>H-26||boxes.some(([u,v,l,h])=>x-w/2<u+l&&x+w/2>u&&y-20<v+h&&y+20>v))continue;
+        const dx=p.x-x,dy=p.y-y;
+        const k=1/Math.max(Math.abs(dx)/(w/2+rayon+1),Math.abs(dy)/(20+rayon+1));
+        const X=x+dx*k,Y=y+dy*k;
+        if(k>=1||!degage(X,Y)||P.some(o=>Math.abs(o.x-x)<w/2&&Math.abs(o.y-y)<20))continue;
+        secours??={x,y,X,Y};
+        const obstrue=[.2,.4,.6,.8].some(t=>{
+          const u=mix(p.x,X,t),v=mix(p.y,Y,t);
+          return boxes.some(([a,b,l,h])=>u>a-2&&u<a+l+2&&v>b-2&&v<b+h+2)
+        });
+        if(obstrue)continue;
+        place={x,y,X,Y};break
+      }
+      if(place)break
+    }
+    place??=secours;
+    if(place)boxes.push([place.x-w/2,place.y-20,w,40]);
+    // Même sans place pour le nom, garder un point à toucher.
+    if(!place)for(const r of [36,56,80,110,145,185]){
+      for(let j=0;j<20;j++){
+        const a=angle+(j%2?1:-1)*Math.ceil(j/2)*.31;
+        const X=p.x+r*Math.cos(a),Y=p.y+r*Math.sin(a);
+        if(degage(X,Y)){place={X,Y};break}
       }
       if(place)break
     }
     if(!place)continue;
-    const {x,y}=place;
-    text(d.titre,x,y-2+(1-f)*6,p.col,f,font);
-    text(legende,x,y+13+(1-f)*6,CREAM,f*.8,note);
-    if(f>.6)targets.unshift({x,y,w,h:40,groupe:[d]})
+    const {X,Y}=place,groupe=[d];
+    boxes.push([X-rayon-3,Y-rayon-3,2*rayon+6,2*rayon+6]);
+    poses.push({...place,p,d,w,groupe,f});
+    if(f>.84)pointsPistes.push({x:X,y:Y,r:rayon,groupe,a:{p,nom:d.titre}})
+  }
+  for(const {X,Y,p,f} of poses){
+    const dx=X-p.x,dy=Y-p.y,l=Math.hypot(dx,dy);
+    const k=clamp(12*cam.k,1.1,13)/l;
+    if(f<=k)continue;
+    const cx=(p.x+X)/2-dy*.09,cy=(p.y+Y)/2+dx*.09;
+    const u=p.x+dx*k,v=p.y+dy*k,t=(f-k)/(1-k);
+    const a=mix(u,cx,t),b=mix(v,cy,t);
+    g.save();
+    for(const [x,y,w,h] of boxes){
+      if(h<18||x>Math.max(u,cx,X)||y>Math.max(v,cy,Y)||x+w<Math.min(u,cx,X)||y+h<Math.min(v,cy,Y))continue;
+      if(X>=x&&X<=x+w&&Y>=y&&Y<=y+h)continue;
+      g.beginPath();g.rect(0,0,W,H);g.rect(x+2,y+2,w-4,h-4);g.clip('evenodd')
+    }
+    g.globalAlpha=1;g.strokeStyle='#ffcf79';g.lineWidth=clamp(3*cam.k,1.25,2.5);
+    g.setLineDash([3,4]);g.beginPath();g.moveTo(u,v);
+    g.quadraticCurveTo(a,b,mix(a,mix(cx,X,t),t),mix(b,mix(cy,Y,t),t));g.stroke();g.restore()
+  }
+  g.setLineDash([]);
+  for(const {x,y,X,Y,p,d,w,f,groupe} of poses){
+    if(f<=.84)continue;
+    const alpha=clamp((f-.84)/.16);
+    g.globalAlpha=1;g.fillStyle=p.col;g.strokeStyle='#0d2b24';g.lineWidth=1.5;
+    g.beginPath();g.arc(X,Y,rayon*alpha,0,TAU);g.fill();g.stroke();
+    if(x===undefined)continue;
+    text(d.titre,x,y-2,p.col,alpha,font);
+    text(legende,x,y+13,CREAM,alpha*.8,note);
+    targets.unshift({x,y,w,h:40,groupe})
   }
   g.restore()
 }
