@@ -538,9 +538,68 @@ ME.proof=[2,1,0].map(k=>P.filter(p=>p!==ME&&p.ok===k).length);
 const slot=[1,1,1,1];{const c=[0,0,0,0];for(const p of P)if(p.g>1&&!ancetreParId.has(p.d.pere)&&!ancetreParId.has(p.d.mere))c[p.q]++;const tot=c.reduce((a,b)=>a+b);c.forEach((n,q)=>{if(n)slot[q]=Math.max(1,tot*.2/n)})}
 let leaves=0;
 const measure=p=>{p.n=1;p.lo=leaves;const kids=[p.fa,p.mo].filter(Boolean);
-  if(p.fa)measure(p.fa);if(p.mo)measure(p.mo);
+  if(p.inverse)kids.reverse();for(const k of kids)measure(k);
   if(!kids.length){const w=p.g>1?slot[p.q]:1;p.u=leaves+w/2-.5;leaves+=w}else{p.u=kids.reduce((s,k)=>s+k.u,0)/kids.length;for(const k of kids)p.n+=k.n}p.hi=leaves};
-measure(ME);
+// Un carrefour ne réunit que les parents ayant exactement les mêmes enfants
+// dans l'ascendance. Une demi-fratrie garde donc son propre raccord.
+const jonctions=[];
+for(const p of P)if(p.enfants.length>1){
+  const cle=p.enfants.map(e=>e.i).sort((a,b)=>a-b).join('/');
+  let j=jonctions.find(a=>a.cle===cle);
+  if(!j){j={cle,parents:[],enfants:p.enfants};jonctions.push(j)}
+  j.parents.push(p);p.jonction=j
+}
+// Seuls les rameaux situés entre les deux chemins peuvent pivoter.
+// Le sens père/mère dans les fiches et les quatre grandes régions sont conservés.
+const pivots=new Set();
+for(const j of jonctions){
+  const visites=new Map();
+  for(const e of j.enfants)for(let p=e;p;p=p.ch)visites.set(p,(visites.get(p)||0)+1);
+  for(const [p,n] of visites)if(p.g>=2&&n<j.enfants.length)pivots.add(p)
+}
+function rapprocher(candidats,champ,placer,abscisses){
+  placer();
+  if(!candidats.length)return;
+  const cout=()=>{
+    let total=0;
+    for(const j of jonctions)for(const e of j.enfants)for(const p of j.parents){
+      const ecarts=abscisses(e),autres=abscisses(p);
+      for(let i=0;i<ecarts.length;i++){
+        const d=Math.abs(ecarts[i]-autres[i]);total+=d*(1+.04*d)/j.parents.length
+      }
+    }
+    return total
+  };
+  let meilleur=cout(),choix=candidats.map(()=>false),graine=239;
+  // Essayer aussi des retournements groupés quand plusieurs jonctions
+  // se contraignent mutuellement. Même ordre à chaque ouverture.
+  for(let depart=0;depart<(jonctions.length>3?12:1);depart++){
+    for(const p of candidats)p[champ]=depart>0&&(graine=Math.imul(1664525,graine)+1013904223>>>0)<2147483648;
+    placer();let score=cout();
+    for(let tour=0;tour<6;tour++){
+      let mieux=false;
+      for(const p of candidats){
+        p[champ]=!p[champ];placer();
+        const essai=cout();
+        if(essai<score-1e-6){score=essai;mieux=true}else p[champ]=!p[champ]
+      }
+      if(!mieux)break
+    }
+    if(score<meilleur){meilleur=score;choix=candidats.map(p=>p[champ])}
+  }
+  candidats.forEach((p,i)=>p[champ]=choix[i]);
+  placer()
+}
+const fourches=[...pivots].filter(p=>p.fa&&p.mo),mesurer=()=>{leaves=0;measure(ME)};
+// Dans la galaxie chaque génération tourne de 0,27 radian sur un bras de 1,12.
+mesurer();
+const largeurBras=REG.map((_,q)=>{
+  const u=P.filter(p=>p.g>=2&&p.q===q).map(p=>p.u);
+  return Math.max(...u)-Math.min(...u)||1
+});
+rapprocher(fourches,'inverse',mesurer,p=>[p.u+.27/1.12*largeurBras[p.q]*p.g]);
+for(const p of P)p.uGalaxie=p.u;
+rapprocher(fourches,'inverse',mesurer,p=>[p.u,(p.lo+p.hi)/2]);
 P.forEach(p=>{p.col=p.g<2?CREAM:REG[p.q].c;p.head=!p.ch||p.sex==1;p.la=0;
   p.key=[p.name,p.pl,p.yr,...(p.d.variantes||[]),...(p.d.faits||[]).map(f=>f.texte)].join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()});
 /* une très grande branche suit un dégradé continu d'un bord à l'autre, dans sa famille de couleur */
@@ -658,16 +717,51 @@ if(B.has('daniel')&&B.has('mohammed')&&B.has('abel_bellamy')){
   }
 }
 const metroRow=[];
-{const chain=h=>{const c=[];for(let p=h;p;p=p.fa)c.push(p);let up=0,dn=0,side=h.q%2;const put=[];
-  for(let i=c.length-1;i>=0;i--){const m=c[i].mo;if(!m)continue;const b=chain(m);
-    if(side){put.push([b,dn+1+b.up]);dn+=1+b.up+b.dn}else{put.push([b,-(up+1+b.dn)]);up+=1+b.up+b.dn}side=!side}
+function placerMetro(){const chain=h=>{const c=[];for(let p=h;p;p=p.fa)c.push(p);let up=0,dn=0,side=h.q%2;const put=[];
+  for(let i=c.length-1;i>=0;i--){const m=c[i].mo;if(!m)continue;const b=chain(m),bas=!!side!==!!c[i].inverseMetro;
+    if(bas){put.push([b,dn+1+b.up]);dn+=1+b.up+b.dn}else{put.push([b,-(up+1+b.dn)]);up+=1+b.up+b.dn}side=!side}
   return{up,dn,put,c}};
  const lay=(b,y)=>{b.c.forEach(p=>metroRow[p.i]=y);b.put.forEach(([k,o])=>lay(k,y+o))};lay(chain(ME),0)}
+rapprocher([...pivots].filter(p=>p.mo),'inverseMetro',placerMetro,p=>[metroRow[p.i]]);
+// Position de la correspondance dans l'espace libre entre les deux lignées.
+// Tester aussi les segments pour ne pas dessiner de faux arrêts sur le trajet.
+function placerJonctions(xy,v){
+  const occupes=xy.slice();
+  for(const j of jonctions){
+    const bouts=[...j.parents,...j.enfants],points=bouts.map(p=>xy[p.i]);
+    const milieu=liste=>[0,1].map(h=>liste.reduce((s,p)=>s+xy[p.i][h],0)/liste.length);
+    const [a,b]=milieu(j.parents),[c,d]=milieu(j.enfants);
+    const xs=points.map(q=>q[0]),ys=points.map(q=>q[1]);
+    const gauche=Math.min(...xs)-80,droite=Math.max(...xs)+80,haut=Math.min(...ys)-80,bas=Math.max(...ys)+80;
+    const voisins=occupes.filter(([x,y])=>x>=gauche&&x<=droite&&y>=haut&&y<=bas);
+    let meilleur=Infinity,position;
+    for(const t of [.5,.36,.64])for(const dx of [0,-38,38])for(const dy of [0,-38,38]){
+      const x=mix(a,c,t)+dx,y=mix(b,d,t)+dy;
+      let cout=.16*Math.hypot(dx,dy)+Math.abs(.5-t)*32;
+      for(const [u,w] of points)cout+=Math.hypot(u-x,w-y);
+      if(cout>=meilleur)continue;
+      for(const point of voisins){
+        const [u,w]=point;
+        cout+=Math.max(0,40-Math.hypot(u-x,w-y))*18;
+        if(cout>=meilleur)break;
+        if(points.includes(point))continue;
+        for(const [r,s] of points){
+          const h=r-x,k=s-y;
+          if(u<Math.min(x,r)-14||u>Math.max(x,r)+14||w<Math.min(y,s)-14||w>Math.max(y,s)+14)continue;
+          const f=clamp(((u-x)*h+(w-y)*k)/(h*h+k*k||1));
+          cout+=Math.max(0,14-Math.hypot(u-x-h*f,w-y-k*f))*6
+        }
+      }
+      if(cout<meilleur){meilleur=cout;position=[x,y]}
+    }
+    (j.positions??=[])[v]=position;occupes.push(position)
+  }
+}
 function layouts(){
   const asp=clamp(W/Math.max(200,H-210),.55,2.1),pol=(a,r)=>[Math.cos(a)*r,Math.sin(a)*r],hgt=leaves*30;
   const mid=p=>(p.lo+p.hi)/2/leaves*TAU+Math.PI/2;
-  const span=REG.map((_,q)=>{const a=P.filter(p=>p.g>1&&p.q==q).map(p=>p.u);return[Math.min(...a),Math.max(...a)]});
-  const arm=p=>{if(p.g<2)return p.g?(p.sex?0:Math.PI)+.2:0;const[a,b]=span[p.q];return[2.5,3.9,-.65,.75][p.q]+((p.u-a)/(b-a||1)-.5)*1.12*Math.min(1,.35+p.g*.09)+p.g*.27};
+  const span=REG.map((_,q)=>{const a=P.filter(p=>p.g>1&&p.q==q).map(p=>p.uGalaxie);return[Math.min(...a),Math.max(...a)]});
+  const arm=p=>{if(p.g<2)return p.g?(p.sex?0:Math.PI)+.2:0;const[a,b]=span[p.q];return[2.5,3.9,-.65,.75][p.q]+((p.uGalaxie-a)/(b-a||1)-.5)*1.12*Math.min(1,.35+p.g*.09)+p.g*.27};
   L=VIEWS.map((_,v)=>{const A=new Float32Array(N*S),xy=[];
     const ang=p=>v==1?mix(-Math.PI*1.06,Math.PI*.06,ramure[p.i]):v==5?mid(p):v==4?arm(p):cercle[p.i]*TAU+Math.PI/2;
     const rad=p=>v==1?(p.g?170+p.g*165+((p.i*37)%90-45):0):v==4?(p.g?110+p.g*190+((p.i*53)%110-55):0):p.g*RING;
@@ -683,6 +777,7 @@ function layouts(){
       if(v==4){const r0=rad(p.ch),r1=rad(p),a0=p.g==1?ang(p):ang(p.ch),a1=ang(p);a=pol(mix(a0,a1,.2),mix(r0,r1,.4));b=pol(mix(a0,a1,.8),mix(r0,r1,.7));w=1.5+Math.sqrt(p.n)*.9}}
       A.set([x,y,...a,...b,x,y,w],p.i*S)});
     let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;P.forEach(p=>{const[x,y]=xy[p.i];x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)});
+    placerJonctions(xy,v);
     A.box=[x0,y0,x1,y1];A.fit=v==5?[x0-100,y0-100,x1+100,y1+100]:A.box;return A})}
 
 /* ---------- caméra ---------- */
@@ -691,7 +786,7 @@ let wt=only(view),wf=only(view),morph=1,mt=0,cam={x:0,y:0,k:.1},kfit=.1,fly=null
 const MORPH_MS=1900, PERSON_MS=1250, GENERATION_MS=620;
 
 const compact=()=>W<761&&H>540;
-const fit=v=>{const [a,b,c,d]=L[v].fit,small=compact(),top=small?76:v==2||v==3?74:30,bot=small?180:90,pad=small?22:45,side=!small&&(v==2||v==3)?160:0,k=Math.min((W-pad*2-side)/(c-a+80),Math.max(100,H-top-bot)/(d-b+80));
+const fit=v=>{const [a,b,c,d]=cadrePistes(v),small=compact(),top=small?(pistesVisibles?122:76):v==2||v==3?74:30,bot=small?(pistesVisibles?214:180):90,pad=small?22:45,side=!small&&(v==2||v==3)?160:0,k=Math.min((W-pad*2-side)/(c-a+80),Math.max(100,H-top-bot)/(d-b+80));
   return{x:(a+c)/2+side/2/k,y:(b+d)/2-(top-bot)/2/k,k}};
 /* trajet de van Wijk : on recule, on avance, on se pose */
 const goTo=(t,ms=1500)=>{vel=[0,0];fly=null;if(still||!ms){cam={...t};return}
@@ -720,6 +815,11 @@ const T=(x,y)=>{
   pt[0]=X(x);pt[1]=Y(y);
   return pt};
 const at=(i,t)=>{const o=i*S,c=P[i].ch.i*S,w=wt[3],x0=cur[c],y0=cur[c+1],ax=cur[o+2],ay=cur[o+3],bx=cur[o+4],by=cur[o+5],ex=cur[o+6],ey=cur[o+7];let x=0,y=0;
+  if(P[i].jonction){
+    const {x,y}=P[i].jonction;
+    const a=Math.hypot(x-x0,y-y0),b=Math.hypot(ex-x,ey-y),l=t*(a+b);
+    return l<a?T(mix(x0,x,l/a),mix(y0,y,l/a)):T(mix(x,ex,(l-a)/(b||1)),mix(y,ey,(l-a)/(b||1)))
+  }
   if(w<1){const m=1-t,a=m*m*m,b=3*m*m*t,d=3*m*t*t,e=t*t*t;x=(a*x0+b*ax+d*bx+e*ex)*(1-w);y=(a*y0+b*ay+d*by+e*ey)*(1-w)}
   if(w>0){const l=Math.hypot(ax-x0,ay-y0),m=Math.hypot(bx-ax,by-ay),n=Math.hypot(ex-bx,ey-by);let s=t*(l+m+n),q;
     if(s<=l){q=l?s/l:0;x+=w*mix(x0,ax,q);y+=w*mix(y0,ay,q)}else if(s<=l+m){q=m?(s-l)/m:0;x+=w*mix(ax,bx,q);y+=w*mix(ay,by,q)}else{q=n?(s-l-m)/n:0;x+=w*mix(bx,ex,q);y+=w*mix(by,ey,q)}}
@@ -2107,7 +2207,7 @@ function draw(t,dt){
       reflet.addColorStop(0,CREAM+'00');reflet.addColorStop(.5,CREAM);reflet.addColorStop(1,CREAM+'00')
     }
   }
-  if(glass<1)for(let z=0;z<2;z++)for(const p of byWeight){if(!p.ch||on.has(p)!=!!z)continue;const o=p.i*S,c=p.ch.i*S,gr=clamp(grow-p.g+1);if(!gr)continue;
+  if(glass<1)for(let z=0;z<2;z++)for(const p of byWeight){if(p.jonction||!p.ch||on.has(p)!=!!z)continue;const o=p.i*S,c=p.ch.i*S,gr=clamp(grow-p.g+1);if(!gr)continue;
     T(cur[c],cur[c+1]);const x0=pt[0],y0=pt[1];T(cur[o+6],cur[o+7]);const x3=pt[0],y3=pt[1],M=60+300*k;
     if(Math.max(x0,x3)<-M||Math.min(x0,x3)>W+M||Math.max(y0,y3)<-M||Math.min(y0,y3)>H+M)continue;
     g.strokeStyle=p.col;g.globalAlpha=(act&&!z?.16:(gal>.5&&!z?.6:.95)*(z||p.ok==2?1:p.ok?.8:.58))*(1-glass);g.lineWidth=Math.max(z?2.6:.7+wt[3]*.9,cur[o+8]*k);g.beginPath();
@@ -2120,26 +2220,34 @@ function draw(t,dt){
     if(reflet&&z){
       g.globalAlpha=.27;g.strokeStyle=reflet;g.lineWidth=clamp(g.lineWidth*.23,1,2.4);g.stroke()
     }}
-  // Raccord discret, sous les points. Les deux parents empruntent un même tronc.
-  for(const {parent:p,enfant:e} of liensSecondaires){
-    const gr=clamp(grow-Math.max(p.g,e.g)+1);if(!gr)continue;
-    const i=p.i*S,j=e.i*S,hi=on.has(p)||act===e;
-    T(cur[j],cur[j+1]);const x=pt[0],y=pt[1];
-    T(cur[i],cur[i+1]);const u=pt[0],v=pt[1];
-    const autres=liensSecondaires.filter(l=>l.enfant===e);
-    let a=0,b=0;
-    for(const l of autres){const o=l.parent.i*S;T(cur[o],cur[o+1]);a+=pt[0];b+=pt[1]}
-    a/=autres.length;b/=autres.length;
-    const m=mix(x,a,.86),n=mix(y,b,.86);
-    g.strokeStyle=glass>.5?CREAM:e.col;g.globalAlpha=gr*(hi?.94:act?.1:.46);
-    g.lineWidth=hi?2.6:clamp(k*3,.85,2);
-    g.beginPath();
-    if(autres[0].parent===p){
-      g.moveTo(x,y);
-      if(wt[3]===1)g.lineTo(m,y),g.lineTo(m,n);
-      else g.bezierCurveTo(x+(m-x)*.35+(n-y)*.09,y+(n-y)*.35-(m-x)*.09,m,n,m,n)
-    }else g.moveTo(m,n);
-    g.lineTo(u,v);g.stroke()
+  // Chaque branche conserve sa couleur jusqu'au point partagé.
+  // Aucun point n'est créé par une simple intersection géométrique.
+  for(const j of jonctions){
+    j.x=j.y=0;
+    for(let v=0;v<V;v++){j.x+=wt[v]*j.positions[v][0];j.y+=wt[v]*j.positions[v][1]}
+    const gr=clamp(grow-Math.min(...j.parents.map(p=>p.g))+1);
+    j.alpha=0;if(!gr)continue;
+    T(j.x,j.y);const x=j.sx=pt[0],y=j.sy=pt[1];
+    const actif=j.parents.some(p=>on.has(p))||j.enfants.includes(act);
+    j.alpha=gr*(act&&!actif?.18:1);
+    j.r=clamp(k*7,2.4,6)*(actif?1.12:1);
+    for(const p of [...j.parents,...j.enfants]){
+      const i=p.i*S,f=clamp(grow-p.g+1);if(!f)continue;
+      T(cur[i],cur[i+1]);
+      const doute=pistesVisibles&&!tour&&!avantLieux&&j.parents.some(a=>j.enfants.some(e=>
+        (p===a||p===e)&&raccords.has(e.id+'|'+a.id)));
+      g.globalAlpha=j.alpha*f*(actif?1:.8);
+      g.lineWidth=clamp(k*(wt[3]*5+4),actif?2.6:1,7);
+      g.beginPath();g.moveTo(x,y);g.lineTo(pt[0],pt[1]);
+      if(glass>.5){g.strokeStyle='#0d2b24';g.lineWidth+=2;g.stroke();g.lineWidth-=2}
+      if(doute)g.setLineDash([5,4]);
+      g.strokeStyle=doute?'#ffcf79':p.col;g.stroke();
+      if(doute)g.setLineDash([])
+    }
+  }
+  for(const j of jonctions)if(j.alpha){
+    g.globalAlpha=j.alpha;g.beginPath();g.arc(j.sx,j.sy,j.r,0,TAU);
+    g.fillStyle=CREAM;g.fill();g.lineWidth=clamp(j.r*.36,1,2);g.strokeStyle='#0d2b24';g.stroke()
   }
   /* lumières qui descendent vers vous */
   if(!avantLieux)dessineBilles(dt,act,on,rz);
@@ -2178,6 +2286,7 @@ function draw(t,dt){
     }
     return
   }
+  dessinerPistes(sel);
   /* noms : le contenu change avec la distance, et rien ne se chevauche */
   const far=clamp((2.3-rz)/.8)*clamp((grow-MAXG+4)/3);
   const branchFont='400 '+(W<380?20:25)+'px "Young Serif",Georgia,serif';
@@ -2232,7 +2341,7 @@ function draw(t,dt){
       targets.push({bulle:b,x,y:y-5,w,h:19})
     }
   }
-  dessinerPistes(sel);
+  nomsPistes();
   /* mini-carte */
   if(mm.offsetParent&&morph==1){const[a,b,c,d]=L[view].box,s=Math.min(138/(c-a),92/(d-b)),ox=75-(a+c)/2*s,oy=52-(b+d)/2*s;mm.s=[s,ox,oy];mg.setTransform(dpr,0,0,dpr,0,0);mg.clearRect(0,0,150,104);
     for(const p of P){mg.fillStyle=p.col;mg.globalAlpha=act&&!on.has(p)?.3:.9;mg.fillRect(cur[p.i*S]*s+ox-.7,cur[p.i*S+1]*s+oy-.7,1.4,1.4)}
@@ -2371,53 +2480,142 @@ for(const dossier of pistes){
   }
 }
 $('montrerPistes').hidden=!pistes.length;
-function dessinerPistes(act){
-  if(!pistesVisibles||avantLieux||tour||morph<.93||!$('lines').hidden)return;
-  g.save();g.globalAlpha=1;
-  const deja=new Set(),montres=new Set(),etiquettes=[];
-  boxes.push([ME.x-22,ME.y-20,44,40]);
-  for(const p of act?[act,...byWeight]:byWeight){
-    const groupe=parRepere.get(p.id);
-    if(!groupe||groupe.every(d=>montres.has(d))||deja.has(p.id)||grow<p.g+.65||p.x<0||p.y<0||p.x>W||p.y>H)continue;
-    if(act&&act!==p)continue;
-    if(etiquettes.some(a=>Math.abs(a.x-p.x)<a.w/2+5&&Math.abs(a.y-p.y)<23))continue;
-    const titre=groupe.length>1?(compact()?p.fn+' · '+groupe.length:groupe.length+' pistes · '+p.fn):titrePiste(groupe[0]);
-    g.font='600 13px Figtree,system-ui';
-    const w=Math.min(W*.54,178,Math.ceil(g.measureText(titre).width)+32);
-    let s=titre;
-    while(s.length>1&&g.measureText(s+(s===titre?'':'…')).width>w-28)s=s.slice(0,-1);
-    const dir=p.x>W/2?-1:1;
-    for(const [dx,dy] of [[dir,0],[dir,-1],[dir,1],[-dir,0],[-dir,1],[-dir,-1],[0,-1],[0,1]]){
-      const x=p.x+dx*(w/2+26),y=p.y+dy*57;
-      if(x<w/2+5||x>W-w/2-5||y<26||y>H-26||!free(x-w/2-3,y-23,w+6,46))continue;
-      g.lineWidth=2;g.strokeStyle='#ffcf79';g.setLineDash([4,4]);
-      g.beginPath();g.moveTo(p.x,p.y);g.lineTo(x,y);g.stroke();g.setLineDash([]);
-      g.fillStyle='#ffcf79';g.beginPath();g.arc(p.x,p.y,4,0,TAU);g.fill();
-      etiquettes.push({x,y,w,texte:'?  '+s+(s===titre?'':'…')});
-      targets.unshift({x,y,w,h:44,groupe});deja.add(p.id);groupe.forEach(d=>montres.add(d));break
+/* Projection graphique seulement. La liste conserve aussi les dossiers sans filiation. */
+const propositions=[],liensDossiers=new Map();
+let debutTraits=0,pointsPistes=[];
+function proposer(p,nom,d){
+  if(!p||!nom)return;
+  const cle=p.id+'|'+norm(nom);
+  if(!liensDossiers.has(cle)){
+    const a={p,nom,groupe:[]};liensDossiers.set(cle,a);propositions.push(a)
+  }
+  const groupe=liensDossiers.get(cle).groupe;
+  if(!groupe.includes(d))groupe.push(d)
+}
+for(const d of pistes){
+  if(d.liens){
+    for(const l of d.liens){
+      const p=ancetreParId.get(l.enfant),parent=ancetreParId.get(l.parent);
+      if(!p)continue;
+      if(!parent)proposer(p,d.famille.find(o=>o.cle===l.parent)?.nom,d)
     }
-    if(deja.size>=(compact()?4:10))break
+    continue
   }
-  /* Les pistes sans étiquette, faute de place, gardent un anneau à toucher ; les voisines se regroupent. */
-  const anneaux=[];
-  for(const p of act?[act]:byWeight){
-    const groupe=parRepere.get(p.id);
-    if(!groupe||deja.has(p.id)||grow<p.g+.65||p.x<0||p.y<0||p.x>W||p.y>H)continue;
-    if(ui.some(([x,y,w,h])=>p.x>x-6&&p.x<x+w+6&&p.y>y-6&&p.y<y+h+6))continue;
-    const voisin=anneaux.find(a=>Math.hypot(a.x-p.x,a.y-p.y)<22);
-    if(voisin)voisin.groupe=[...new Set([...voisin.groupe,...groupe])];else anneaux.push({x:p.x,y:p.y,w:28,h:28,groupe})
+  const nature=d.nature||'';
+  if(!/filiation proposée|^[MP]aternité envisagée|^Parents (nommés au baptême|de la baptisée|du baptisé)/i.test(nature))continue;
+  const contexte=d.contexte?.replace(/ \(branche à confirmer\)$/,'');
+  const departs=contexte?P.filter(p=>norm(p.name)===norm(contexte)):
+    [d.repere].map(id=>ancetreParId.get(id)).filter(Boolean);
+  if(contexte&&departs.length!==1)continue;
+  for(const p of departs)for(const o of d.famille){
+    if([p.fa,p.mo].some(parent=>parent&&norm(parent.name)===norm(o.nom)))continue;
+    proposer(p,o.nom,d)
   }
-  for(const a of anneaux){
-    const n=a.groupe.length,r=n>1?9:5;
-    g.lineWidth=2;g.strokeStyle='#ffcf79';g.fillStyle='#0d2b24';g.beginPath();g.arc(a.x,a.y,r,0,TAU);g.fill();g.stroke();
-    if(n>1){g.font='600 12px Figtree,system-ui';g.fillStyle='#ffe0a6';g.textAlign='center';g.textBaseline='middle';g.fillText(n,a.x,a.y+.5)}
-    targets.splice(etiquettes.length,0,a) // avant les noms de branches, après les étiquettes
+}
+function extensions(v){
+  const A=L[v];
+  if(A.suite)return A.suite;
+  const occ=P.map(p=>[A[p.i*S],A[p.i*S+1]]);
+  const suite=[],horizontal=v===2||v===3;
+  const pas=horizontal?leaves*30*clamp(W/Math.max(200,H-210),.55,2.1)/13:0;
+  for(const a of propositions){
+    const p=a.p,[x,y]=occ[p.i],cy=v===1?-650:0;
+    const angle=Math.atan2(y-cy,x)+(v===4?.27:0);
+    const rayon=v===1?170+(p.g+1)*165:v===4?110+(p.g+1)*190:(p.g+1)*RING;
+    const proches=propositions.filter(b=>b.p===p),rang=proches.indexOf(a);
+    const ecart=horizontal?30:Math.min(92,rayon*.12);
+    let pos,score=-Infinity;
+    for(let j=0;j<23;j++){
+      const delta=(rang-(proches.length-1)/2+(j%2?1:-1)*Math.ceil(j/2))*ecart;
+      const t=angle+delta/rayon;
+      const X=horizontal?x-pas:Math.cos(t)*rayon,Y=horizontal?y+delta:cy+Math.sin(t)*rayon;
+      let libre=ecart;
+      for(const [u,w] of occ)libre=Math.min(libre,Math.hypot(X-u,Y-w));
+      const note=libre-j*ecart*.035;
+      if(note>score){pos=[X,Y];score=note}
+      if(libre>=ecart*.96)break
+    }
+    occ.push(pos);suite.push({...a,pos})
   }
-  for(const {x,y,w,texte} of etiquettes){
-    g.fillStyle='#ffcf79';g.beginPath();g.roundRect(x-w/2,y-17,w,34,10);g.fill();
-    g.fillStyle='#392207';g.textAlign='center';g.textBaseline='middle';g.fillText(texte,x,y)
+  return A.suite=suite
+}
+function cadrePistes(v){
+  const limites=[...L[v].fit];
+  if(pistesVisibles)for(const {pos:[x,y]} of extensions(v)){
+    limites[0]=Math.min(limites[0],x-40);limites[1]=Math.min(limites[1],y-40);
+    limites[2]=Math.max(limites[2],x+40);limites[3]=Math.max(limites[3],y+40)
+  }
+  return limites
+}
+function dessinerPistes(act){
+  pointsPistes=[];
+  if(!pistesVisibles||avantLieux||tour||morph<1||!$('lines').hidden)return;
+  const k=cam.k,r=clamp(12*k,1.1,13),age=still?2000:performance.now()-debutTraits;
+  g.save();
+  for(const a of extensions(view)){
+    const {p,pos,groupe}=a;
+    if(grow<p.g+.65)continue;
+    const [x,y]=T(...pos),u=p.x,v=p.y;
+    const f=ease(clamp((age-p.g*17)/760));
+    if(!f)continue;
+    const horizontal=view===2||view===3,dx=x-u,dy=y-v;
+    const angle=Math.atan2(v-Y(view===1?-650:0),u-X(0));
+    const pas=Math.min(100*k,Math.hypot(dx,dy)*.48);
+    const ax=horizontal?u+dx*.5:u+Math.cos(angle)*pas,ay=horizontal?v:v+Math.sin(angle)*pas;
+    const bx=horizontal?ax:x-Math.cos(angle)*pas,by=horizontal?y:y-Math.sin(angle)*pas;
+    g.globalAlpha=act&&act!==p?.32:1;
+    g.strokeStyle='#ffcf79';g.lineWidth=clamp(3*k,1.25,2.5);
+    g.save();g.beginPath();g.rect(0,0,W,H);g.moveTo(u+r,v);g.arc(u,v,r,0,TAU);g.clip("evenodd");
+    g.setLineDash([3,4]);g.beginPath();g.moveTo(u,v);
+    if(view===3){
+      g.lineTo(mix(u,ax,clamp(f*3)),v);
+      if(f>1/3)g.lineTo(ax,mix(v,y,clamp(f*3-1)));
+      if(f>2/3)g.lineTo(mix(ax,x,clamp(f*3-2)),y)
+    }else{
+      const cx=mix(u,ax,f),cy=mix(v,ay,f);
+      const ex=mix(cx,mix(ax,bx,f),f),ey=mix(cy,mix(ay,by,f),f);
+      g.bezierCurveTo(cx,cy,ex,ey,mix(ex,mix(mix(ax,bx,f),mix(bx,x,f),f),f),mix(ey,mix(mix(ay,by,f),mix(by,y,f),f),f))
+    }
+    g.stroke();g.restore();
+    if(f<.84||x<0||y<0||x>W||y>H)continue;
+    g.beginPath();g.arc(x,y,r*clamp((f-.84)/.16),0,TAU);
+    g.fillStyle=view===2?CREAM:view===3?'#0d2b24':p.col;g.fill();
+    if(view===3||r>3){g.lineWidth=view===3?Math.max(.8,r*.3):2;g.strokeStyle=view===3?CREAM:'#0d2b24';g.stroke()}
+    pointsPistes.push({x,y,groupe,a,r})
   }
   g.restore()
+}
+function nomsPistes(){
+  if(!pointsPistes.length)return;
+  const font='500 14px Figtree,sans-serif',rz=cam.k/kfit;
+  g.save();g.font=font;
+  const limite=rz<1.35?(compact()?2:7):rz<2.2?14:60;
+  const ecrits=[];
+  const ordre=pointsPistes.slice().sort((a,b)=>Math.hypot(b.x-W/2,b.y-H/2)-Math.hypot(a.x-W/2,a.y-H/2));
+  for(const z of ordre){
+    if(ecrits.length>=limite)break;
+    const {x,y,groupe,a,r}=z;
+    if(rz<1.35&&ecrits.some(o=>Math.hypot(o.x-x,o.y-y)<(compact()?80:125)))continue;
+    const w=g.measureText(a.nom).width+8;
+    for(const sens of (y<a.p.y-10?[-1,1]:[1,-1])){
+      const m=y+sens*(r+14);
+      if(x<w/2||x>W-w/2||m<12||m>H-12)continue;
+      if(pointsPistes.some(o=>o!==z&&Math.abs(o.x-x)<w/2&&Math.abs(o.y-m)<10))continue;
+      if(!free(x-w/2,m-10,w,20))continue;
+      text(a.nom,x,m+5,CREAM,still?1:clamp((performance.now()-debutTraits-a.p.g*17-630)/220),font);
+      ecrits.push(z);targets.push({x,y:m,w,h:20,groupe});break
+    }
+  }
+  g.restore()
+}
+function viserPointPiste(x,y){
+  if(!pistesVisibles||tour||avantLieux)return;
+  let meilleur,dist=13;
+  for(const z of pointsPistes){
+    const d=Math.hypot(z.x-x,z.y-y);
+    if(d<dist){dist=d;meilleur=z}
+  }
+  if(meilleur&&!P.some(p=>Math.hypot(p.x-x,p.y-y)<dist))return meilleur
 }
 const deNom=n=>(/^[aeiouh]/i.test(norm(n))?'d’':'de ')+n;
 const elider=t=>t.replace(/\bde (?=[AEIOUÉÈÊ])/g,'d’');
@@ -2570,6 +2768,7 @@ function zoomPoints(points,bottom){
 cv.addEventListener('pointermove',e=>{const r=cv.getBoundingClientRect();viseur=e.pointerType=='mouse'?[e.clientX-r.left,e.clientY-r.top]:null});
 cv.addEventListener('pointerleave',()=>viseur=null);
 const hit=(x,y)=>{
+  const piste=viserPointPiste(x,y);if(piste)return piste;
   const label=targets.find(a=>Math.abs(a.x-x)<=a.w/2&&Math.abs(a.y-y)<=a.h/2);
   if(label)return label.person||label;
   if(avantLieux)return null;
@@ -2728,6 +2927,9 @@ $('montrerPistes').onclick=()=>{
   $('montrerPistes').setAttribute('aria-pressed',pistesVisibles);
   $('montrerPistes').textContent=pistesVisibles?'Masquer':'Afficher les pistes';
   boutonListe.hidden=!pistesVisibles;
+  pointsPistes=[];debutTraits=performance.now();
+  const cadre=fit(view);kfit=cadre.k;
+  if(!moved&&!sel)goTo(cadre,650)
   $('q').value='';$('hits').replaceChildren();rects()
 };
 const fillLines=()=>{
