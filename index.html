@@ -230,11 +230,12 @@ const measure=p=>{p.n=1;p.lo=leaves;const kids=[p.fa,p.mo].filter(Boolean);
 measure(ME);
 P.forEach(p=>{p.col=p.g<2?CREAM:REG[p.q].c;p.head=!p.ch||p.sex==1;p.la=0;
   p.key=[p.name,p.pl,p.yr,...(p.d.variantes||[]),...(p.d.faits||[]).map(f=>f.texte)].join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()});
-/* une très grande branche se nuance en quatre teintes voisines */
-const TINT=[['#ff8262','#ffa98f','#e8674f','#ffc3a0'],['#f5d76b','#e3b94a','#fbe9a2','#d9c25a'],['#86cdf5','#a9b4fa','#6fdccb','#5fa3ea'],['#f2a5cb','#d98be0','#f7c3d6','#e07fa8']];
-REG.forEach((_,q)=>{let top=P.filter(p=>p.g==2&&p.q==q);if(!top.length||top[0].n<60)return;
-  while(top.length<4){top.sort((a,b)=>b.n-a.n);const k=[top[0].fa,top[0].mo].filter(Boolean);if(!k.length)break;top=[...k,...top.slice(1)]}
-  top.sort((a,b)=>a.lo-b.lo).forEach((h,j)=>{const go=p=>{if(!p)return;p.col=TINT[q][j%4];go(p.fa);go(p.mo)};go(h)})});
+/* une très grande branche suit un dégradé continu d'un bord à l'autre, dans sa famille de couleur */
+const DEGRADE=[['#ffc09a','#ff8262','#ee4f74'],['#fdf3a6','#f5d76b','#e2962f'],['#c2e8ff','#62aef5','#8d86f5'],['#ffc6d8','#f08fcb','#bd7be8']];
+const mele=(a,b,t)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-t)+parseInt(b.slice(i,i+2),16)*t).toString(16).padStart(2,'0')).join('');
+REG.forEach((_,q)=>{const a=P.filter(p=>p.g>1&&p.q==q);if(!a.some(p=>p.g==2&&p.n>=60))return;
+  const lo=Math.min(...a.map(p=>p.u)),hi=Math.max(...a.map(p=>p.u));
+  for(const p of a){const t=2*(p.u-lo)/(hi-lo||1);p.col=mele(DEGRADE[q][t<1?0:1],DEGRADE[q][t<1?1:2],t<1?t:t-1)}});
 /* proches hors lignée directe : la recherche les trouve et mène à l'ancêtre le plus proche */
 const norm=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),KIN=[];
 {const at=new Map(P.map(p=>[p.id,p])),left=DATA.personnes.filter(o=>!at.has(o.id));
