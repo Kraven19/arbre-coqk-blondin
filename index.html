@@ -462,11 +462,11 @@ nav button{padding:0 6px;font-size:12px}
 #pisteCorps .noeud summary{color:#174b3d;text-decoration:underline;padding:10px 0 2px;font-size:14px}
 #pisteCorps .noeud .pisteActe{font-size:14px}
 #pisteCorps .noeud .pisteActe b{font:600 14px/1.35 Figtree,system-ui}
-@media(min-width:700px){.schema>ul ul:has(>li:nth-child(2)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-left:10px}
-.schema>ul ul:has(>li:nth-child(2))>li{padding:18px 0 0}
-.schema>ul ul:has(>li:nth-child(2))>li:before{left:50%;height:18px}
-.schema>ul ul:has(>li:nth-child(2))>li:after{display:none}
-.schema>ul ul:has(>li:nth-child(2))>li:has(details[open]){grid-column:1/-1}}
+@media(min-width:700px){.schema ul.bifurcation{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-left:10px}
+.schema ul.bifurcation>li{padding:18px 0 0}
+.schema ul.bifurcation>li:before{left:50%;height:18px}
+.schema ul.bifurcation>li:after{display:none}
+.schema ul.bifurcation>li:has(details[open]){grid-column:1/-1}}
 @media(max-height:540px) and (max-width:619px){#find{width:auto;left:10px}}
 .schema .legende{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;margin:0 0 12px;color:#244a3c;font-size:13px}
 .schema .legende span:before{content:"";display:inline-block;width:22px;border-top:2px solid var(--fil);vertical-align:middle;margin-right:6px}
@@ -2377,12 +2377,13 @@ $('montrerPistes').hidden=!pistes.length;
 function dessinerPistes(act){
   if(!pistesVisibles||avantLieux||tour||morph<.93||!$('lines').hidden)return;
   g.save();g.globalAlpha=1;
-  const deja=new Set(),montres=new Set();
+  const deja=new Set(),montres=new Set(),etiquettes=[];
   boxes.push([ME.x-22,ME.y-20,44,40]);
   for(const p of act?[act,...byWeight]:byWeight){
     const groupe=parRepere.get(p.id);
     if(!groupe||groupe.every(d=>montres.has(d))||deja.has(p.id)||grow<p.g+.65||p.x<0||p.y<0||p.x>W||p.y>H)continue;
     if(act&&act!==p)continue;
+    if(etiquettes.some(a=>Math.abs(a.x-p.x)<a.w/2+5&&Math.abs(a.y-p.y)<23))continue;
     const titre=groupe.length>1?groupe.length+' pistes':groupe[0].titre.replace(/^Pistes autour de /,'');
     g.font='600 13px Figtree,system-ui';
     const w=Math.min(W*.54,178,Math.ceil(g.measureText(titre).width)+32);
@@ -2395,12 +2396,14 @@ function dessinerPistes(act){
       g.lineWidth=2;g.strokeStyle='#ffcf79';g.setLineDash([4,4]);
       g.beginPath();g.moveTo(p.x,p.y);g.lineTo(x,y);g.stroke();g.setLineDash([]);
       g.fillStyle='#ffcf79';g.beginPath();g.arc(p.x,p.y,4,0,TAU);g.fill();
-      g.beginPath();g.roundRect(x-w/2,y-17,w,34,10);g.fill();
-      g.fillStyle='#392207';g.textAlign='center';g.textBaseline='middle';
-      g.fillText('?  '+s+(s===titre?'':'…'),x,y);
+      etiquettes.push({x,y,w,texte:'?  '+s+(s===titre?'':'…')});
       targets.unshift({x,y,w,h:44,groupe});deja.add(p.id);groupe.forEach(d=>montres.add(d));break
     }
     if(deja.size>=(compact()?4:10))break
+  }
+  for(const {x,y,w,texte} of etiquettes){
+    g.fillStyle='#ffcf79';g.beginPath();g.roundRect(x-w/2,y-17,w,34,10);g.fill();
+    g.fillStyle='#392207';g.textAlign='center';g.textBaseline='middle';g.fillText(texte,x,y)
   }
   g.restore()
 }
@@ -2417,7 +2420,7 @@ function schemaPiste(d,parents,enfants){
   const nom=id=>objets.get(id)?.nom||nomProche(B.get(id));
   const recherche=norm(($('lines').hidden?$('q'):$('lq')).value).trim();
   const priorite=id=>recherche&&norm(nom(id)).includes(recherche)?1:0;
-  const creer=(id,role,trace=[])=>{
+  const creer=(id,role,trace=[],enColonne=false)=>{
     if(trace.includes(id))return '';
     vus.add(id);
     const o=objets.get(id),suite=d.liens.filter(l=>l.enfant===id).sort((a,b)=>priorite(b.parent)-priorite(a.parent)||a.role.localeCompare(b.role));
@@ -2425,9 +2428,10 @@ function schemaPiste(d,parents,enfants){
     let noeud=nœud(nom(id),role,/\d{4}/.test(date)?date:'',trace.length?'':'depart');
     const pieces=d.actes.filter(a=>a.concernes?.includes(id));
     if(trace.length&&pieces.length)noeud=noeud.slice(0,-6)+'<details><summary>Sources ('+pieces.length+')</summary>'+pieces.map(actePiste).join('')+'</details></div>';
-    return noeud+(suite.length?'<ul>'+suite.map(l=>{
+    const partager=!enColonne&&suite.length===2;
+    return noeud+(suite.length?(partager?'<ul class="bifurcation">':'<ul>')+suite.map(l=>{
       const doute=l.statut!=='prouve',texte=(l.role==='pere'?'Père':'Mère')+(doute?' ? · '+(l.statut==='hypothese'?'hypothèse':'à confirmer'):' · documenté');
-      return '<li class="'+(doute?'doute':'')+'">'+creer(l.parent,texte,[...trace,id])+'</li>'
+      return '<li class="'+(doute?'doute':'')+'">'+creer(l.parent,texte,[...trace,id],enColonne||partager)+'</li>'
     }).join('')+'</ul>':'')
   };
   const tronc=creer(d.depart,'Point de départ');
