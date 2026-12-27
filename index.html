@@ -474,8 +474,8 @@ const free=(x,y,w,h)=>{for(const b of boxes)if(x<b[0]+b[2]&&x+w>b[0]&&y<b[1]+b[3
 const text=(s,x,y,col,a,font)=>{g.font=font;g.textAlign='center';g.globalAlpha=a;g.lineWidth=4;g.strokeStyle='#0d2b24';g.strokeText(s,x,y);g.fillStyle=col;g.fillText(s,x,y)};
 let last=0,g0=0,avantLieux=null,heros=null;
 const reperes={
-  migration:['france',[221,112,'Selles-sur-Nahon',-15],[177,144,'Jazennes',-19,-53],[177,145,'Saint-André-de-Lidon',16,70]],
-  indre:['france',[221,112,'Indre',-14]],gonds:['france',[177,141,'Les Gonds',-14]],
+  migration:['france',[221,54,'Selles-sur-Nahon',-15],[178,86,'Jazennes',-12,-42],[175,86,'Saint-André-de-Lidon',22,-30]],
+  indre:['france',[226,60,'Indre',-14]],gonds:['france',[178,83,'Les Gonds',-14]],
   ouadhia:['ouadhia',[198,26,'Paris',22],[214,132,'Ouadhia',22]],
   abymes:['guadeloupe',[238,51,'Les Abymes',-15],[224,62,'Pointe-à-Pitre',23]],
   abymesSeul:['guadeloupe',[238,51,'Les Abymes',-15]],
