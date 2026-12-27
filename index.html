@@ -866,18 +866,19 @@ for(const p of P){
   if(!c)continue;
   c.points.push(p);if(!c.gens.has(p.id))c.gens.set(p.id,p)
 }
-/* Une seule carte, comme à la météo : de l'Angleterre au golfe de Guinée, tout est à sa vraie place ; les Antilles
-   entières, agrandies, occupent un médaillon dans l'Atlantique. */
+/* Une seule carte, comme à la météo : de l'Angleterre au golfe de Guinée, tout est à sa vraie place, Antilles comprises.
+   La Guadeloupe et la Martinique, trop petites pour être vues, sont agrandies sur place, comme sous une loupe. */
 const CL=.69,monde=(lon,lat)=>[lon*CL,-lat];
-const MED={lon:-68.9,lat:19.8,cl:.95},COINS=[];
+const MED={lon:-61.33,lat:15.5,cl:.95,m:7,z:1},COINS=[];
 const medaillon=(lon,lat)=>[MED.x+(lon-MED.lon)*MED.cl*MED.m,MED.y-(lat-MED.lat)*MED.m];
 function poseMedaillon(){
-  const petit=W<761;MED.m=petit?1.08:1.85;MED.x=(petit?-21:-19)-9.8*MED.cl*MED.m;MED.y=petit?-39:-34.5;
-  COINS[0]=medaillon(-78.7,26.7);COINS[1]=medaillon(-59.1,12.9)
+  MED.m=W<761?9:7;[MED.x,MED.y]=monde(MED.lon,MED.lat);MED.z=(W<761?1.08:1.85)/MED.m; // z ramène les limites de zoom à l'échelle de la loupe
+  COINS[0]=medaillon(-62,16.75);COINS[1]=medaillon(-60.66,14.25)
 }
 poseMedaillon();
 /* les sources disent « Afrique », jamais où : une lueur large, pas un point */
-const surCarte=c=>c.nom==='Afrique'?monde(-5,12.5):c.lon<-50?medaillon(c.lon,c.lat):monde(c.lon,c.lat);
+const dansLoupe=([x,y])=>outremer&&x>=COINS[0][0]&&x<=COINS[1][0]&&y>=COINS[0][1]&&y<=COINS[1][1];
+const surCarte=c=>c.nom==='Afrique'?monde(-5,12.5):c.lon>-62&&c.lon<-60.6&&c.lat>14.2&&c.lat<16.8?medaillon(c.lon,c.lat):monde(c.lon,c.lat);
 
 /* Trajets : les lieux successifs que les actes et relevés donnent à une même personne. Un fil relie deux lieux connus ;
    il ne dit ni la route suivie, ni la date exacte du départ. */
@@ -1049,10 +1050,10 @@ function placerLots(zones,hauts,placer){
     const gauche=px-w-9,droite=px+9,milieu=px-w/2;
     const positions=[[milieu,py-55],[milieu,py+10],[droite,py-22],[gauche,py-22]];
     if(local)positions.unshift([droite,py-22],[gauche,py-22],[droite,py+3],[gauche,py+3],[gauche,py-46],[droite,py-46]);
-    if(g.nom==='Marie-Galante')positions.unshift([gauche,py+8],[milieu,py+12]);
-    if(g.nom==='Martinique')positions.unshift([gauche,py+53],[milieu,py+58]);
+    if(g.nom==='Marie-Galante')positions.unshift([droite,py-30],[droite,py-22],[gauche,py+8]);
+    if(g.nom==='Martinique')positions.unshift([droite,py-32],[droite,py-22],[milieu,py+10]);
     if(g.nom==='Afrique')positions.unshift([milieu,py+1]);
-    if(g.nom==='Bahamas'&&W<=380)positions.unshift([milieu,py-78]);
+    if(g.nom==='Bahamas'&&W<=380)positions.unshift([milieu,py-55]);
     if(g.nom==='Algérie'&&!parCommune())positions.unshift([gauche,py-22]);
     if(g.nom==='France'&&outremer)positions.unshift([milieu,py-55],[droite,py-22]);
     const dans=px>=hauts.g-10&&px<=hauts.d+10&&py>=hauts.h&&py<=hauts.b;
@@ -1119,6 +1120,7 @@ function cadreIles(pts,ordi){
 }
 function cadrer(pts,ms,kmax=1e9){
   pts=cadreIles(pts);
+  if(kmax<1e9&&pts.every(dansLoupe))kmax*=MED.z;
   const z=zoneLibre(),xs=pts.map(a=>a[0]),ys=pts.map(a=>a[1]),u=Math.min(...xs),v=Math.max(...xs),a=Math.min(...ys),b=Math.max(...ys);
   const margeLots=W<=760&&!groupeCarte&&!trajetChoisi&&!lieuChoisi&&!lecture&&(listeCarte==='proche'||parCommune())?50:0;
   const l=Math.max(60,z.d-z.g-(W<761?20:70)),h=Math.max(60,z.b-z.h-60-margeLots),k=Math.min(l/Math.max(v-u,.02),h/Math.max(b-a,.02),kmax);
@@ -1151,7 +1153,7 @@ function zoomCarte(f,px=W/2,py=H/2){
 function grouper(){
   const cle=[W<761,listeCarte,trajetChoisi?.d.id,lieuChoisi?.nom].join('|');
   if(cle===cleGroupes&&Math.abs(vc.k/kGroupes-1)<.03)return;
-  cleGroupes=cle;kGroupes=vc.k;const chefs=[],ecart=listeCarte==='proche'?8:W<761?25:30,l=filtre().liste,tout=listeCarte==='communes'&&!trajetChoisi;
+  cleGroupes=cle;kGroupes=vc.k;const chefs=[],ecart=listeCarte==='proche'?8:W<761?25:30,l=filtre().liste,tout=listeCarte==='communes'&&!trajetChoisi,large=!trajetChoisi&&!lieuChoisi&&vc.k<kRef*1.6;
   /* hors « Toutes les communes », seuls les bouts des fils montrés comptent ; les autres lieux restent en semis */
   const faisceaux=new Map();
   for(const c of toutes)c.passages=new Set();
@@ -1159,7 +1161,7 @@ function grouper(){
   for(const c of toutes){
     const [x,y]=surCarte(c);c.w=[x,y];c.semis=!tout&&!c.passages.size&&c!==lieuChoisi;
     if(c.semis){c.chef=c;c.groupe=[c];continue}
-    const chef=chefs.find(q=>!(W<=760&&listeCarte==='grands'&&[q.nom,c.nom].includes('Marie-Galante'))&&q.zone===c.zone&&Math.hypot(q.w[0]-x,q.w[1]-y)*vc.k<ecart);
+    const chef=chefs.find(q=>!(listeCarte==='grands'&&[q.nom,c.nom].includes('Marie-Galante'))&&q.zone===c.zone&&(c.zone==='Guadeloupe'&&large||Math.hypot(q.w[0]-x,q.w[1]-y)*vc.k<ecart));
     c.chef=chef||c;if(chef)chef.groupe.push(c);else{c.groupe=[c];chefs.push(c)}
   }
   /* les fils qui font le même voyage s'ouvrent en éventail, du plus ancien en haut au plus récent en bas */
@@ -1175,6 +1177,16 @@ function grouper(){
 }
 
 /* ---------- le dessin ---------- */
+/* Le lagon est peint une seule fois, puis posé comme une image : la carte reste fluide pendant les zooms. */
+const LAGON={o:-61.95,e:-60.86,n:16.66,s:15.69,image:null};
+function lagon(){
+  if(LAGON.image)return LAGON.image;
+  const c=document.createElement('canvas'),g=c.getContext('2d'),p=600;
+  c.width=Math.round((LAGON.e-LAGON.o)*p*MED.cl);c.height=Math.round((LAGON.n-LAGON.s)*p);
+  g.setTransform(p*MED.cl,0,0,-p,-LAGON.o*p*MED.cl,LAGON.n*p);g.lineJoin='round';g.strokeStyle='#3b9a9c';
+  for(let i=12;i;i--){g.globalAlpha=.022+.03*(1-i/12);g.lineWidth=i*.0142;g.stroke(FONDS.iles)}
+  return LAGON.image=c
+}
 function dessineFond(r){
   const {x,y,k}=vc,cle=[x,y,k,W,H,r].join();
   if(cle===cleFond)return;cleFond=cle;
@@ -1183,6 +1195,9 @@ function dessineFond(r){
   const trait=(chemin,alpha,large,echelle)=>{fg.globalAlpha=alpha;fg.lineWidth=large/echelle;fg.strokeStyle='#cfe5d5';fg.stroke(chemin);fg.globalAlpha=1};
   fg.setTransform(r,0,0,r,0,0);fg.lineJoin='round';
   fg.clearRect(0,0,W,H);
+  /* zoomé sur les Antilles, l'Europe et l'Afrique sont hors de l'écran : inutile de les dessiner */
+  const [mo,mn]=monde(-20,56),[me,ms]=monde(24,3),mondeVu=ex(me)>-9&&ex(mo)<W+9&&ey(ms)>-9&&ey(mn)<H+9;
+  if(mondeVu){
   /* la terre s'efface vers les bords du fond de carte, sans arête */
   const [ox,oy]=monde(3,30),flou=fg.createRadialGradient(0,0,0,0,0,1);
   flou.addColorStop(0,'#17463a');flou.addColorStop(.72,'#133c32');flou.addColorStop(1,'#133c3200');
@@ -1192,7 +1207,8 @@ function dessineFond(r){
   fg.save();fg.setTransform(r,0,0,r,0,0);fg.beginPath();{const [a,b]=monde(-19.7,55.6),[c,d]=monde(23.6,3.4);fg.rect(ex(a),ey(b),(c-a)*k,(d-b)*k)}fg.clip();
   fg.setTransform(r*k*CL,0,0,-r*k,r*(W/2-x*k),r*(H/2-y*k));
   trait(FONDS.pays,.06,7,k);trait(FONDS.pays,.3,1,k);trait(FONDS.departements,clamp(.05+z*.04,.09,.2),.8,k);
-  fg.restore();
+  fg.restore()
+  }
   /* bords est, sud et nord effacés en douceur, puis la mer dessous */
   fg.setTransform(r,0,0,r,0,0);fg.globalCompositeOperation='destination-out';
   const bord=(x0,y0,x1,y1,l,h,w,v)=>{const g=fg.createLinearGradient(x0,y0,x1,y1);g.addColorStop(0,'#0000');g.addColorStop(1,'#000');fg.fillStyle=g;fg.fillRect(l,h,w,v)};
@@ -1204,10 +1220,24 @@ function dessineFond(r){
   fg.globalCompositeOperation='source-over';
   if(outremer){
     const [ax,ay]=COINS[0],[bx,by]=COINS[1],ix=MED.cl*MED.m,iy=MED.m,[mx,my]=medaillon(0,0);
-    fg.setTransform(r,0,0,r,0,0);fg.beginPath();fg.roundRect(ex(ax),ey(ay),(bx-ax)*k,(by-ay)*k,16);
-    fg.fillStyle='#0a251e';fg.fill();fg.strokeStyle='#cfe5d5';fg.globalAlpha=.22;fg.lineWidth=1;fg.stroke();fg.globalAlpha=1;
+    /* les autres Antilles, à leur vraie place et à leur vraie taille ; l'ouest de Cuba s'efface */
+    const [oa]=monde(-79,0),[ob]=monde(-76.6,0),vueLarge=clamp(2-(bx-ax)*k/(W*.3),0,1),fondu=fg.createLinearGradient(ex(oa),0,ex(ob),0);
+    fondu.addColorStop(0,'#25655300');fondu.addColorStop(1,'#256553');
+    fg.setTransform(r,0,0,r,0,0);fg.save();fg.translate(W/2-x*k,H/2-y*k);fg.scale(k*CL,-k);fg.globalAlpha=vueLarge;
+    fg.clip(ANTILLES);fg.setTransform(r,0,0,r,0,0);fg.fillStyle=fondu;fg.fillRect(ex(oa),ey(-28),ex(ax)-ex(oa),30*k);fg.restore();
+    fg.setTransform(r,0,0,r,0,0);fg.beginPath();fg.roundRect(ex(ax),ey(ay),(bx-ax)*k,(by-ay)*k,Math.min(16,k*1.2));
+    fg.fillStyle='#0a2a26';fg.globalAlpha=vueLarge;fg.fill();fg.strokeStyle='#cfe5d5';fg.globalAlpha=.4*vueLarge;fg.lineWidth=1;fg.stroke();fg.globalAlpha=1;
     fg.save();fg.clip();fg.setTransform(r*k*ix,0,0,-r*k*iy,r*ex(mx),r*ey(my));
-    trait(ANTILLES,.07,7,k*iy);fg.fillStyle='#17463a';fg.fill(ANTILLES);trait(ANTILLES,.28,1,k*iy);trait(FONDS.iles,.09,7,k*iy);fg.fillStyle='#1d5546';fg.fill(FONDS.iles);trait(FONDS.iles,clamp(.1+z*.05,.14,.3),.8,k*iy);fg.restore()
+    trait(ANTILLES,.07,7,k*iy);fg.fillStyle='#17463a';fg.fill(ANTILLES);trait(ANTILLES,.28,1,k*iy);
+    /* La Guadeloupe : un lagon qui s'éclaircit vers la côte, une côte nette, des communes discrètes. De loin, tout s'affine. */
+    const e=k*iy,m=clamp(.87*ix*k/420,.12,1.25),ligne=(couleur,alpha,large)=>{fg.globalAlpha=alpha;fg.strokeStyle=couleur;fg.lineWidth=large/e;fg.stroke(FONDS.iles);fg.globalAlpha=1};
+    {const [u,v]=medaillon(LAGON.o,LAGON.n);fg.save();fg.setTransform(r,0,0,r,0,0);fg.drawImage(lagon(),ex(u),ey(v),(LAGON.e-LAGON.o)*ix*k,(LAGON.n-LAGON.s)*iy*k);fg.restore()}
+    const terre=fg.createLinearGradient(-61.8,16.5,-61.1,15.9);
+    terre.addColorStop(0,'#3a8463');terre.addColorStop(.5,'#2a6c53');terre.addColorStop(1,'#215a48');
+    /* un trait couleur de terre referme les petits vides entre communes voisines */
+    const joint=.0045*e;ligne('#cfeedd',.8,joint+clamp(2.6*m,.8,2.6));ligne(terre,1,joint);
+    fg.fillStyle=terre;fg.fill(FONDS.iles);
+    ligne('#d5f0dc',clamp(.04+z*.02,.06,.16),.8);fg.restore()
   }
 }
 const courbe=(f,x1,y1,x2,y2)=>{
@@ -1314,7 +1344,8 @@ function dessineCarte(t=performance.now()){
     pris.push([c.x-q*.8,c.y-q*.8,q*1.6,q*1.6])
   }
   cg.globalAlpha=1;
-  if(outremer&&z<4&&(W>760||!noms.length)){const [a,b]=COINS[0],s='Antilles',font='400 '+(W<761?15:18)+'px '+SERIF,w=largeur(s,font),px=ex(a)+w/2+4,py=ey(b)-9;libre(px-w/2,py-15,w,20);ecrit(s,px,py,font,'#a9c7b8')}
+  if(outremer&&z<1.6&&W<=760&&listeCarte!=='proche'){const [a]=COINS[0],[c,b]=COINS[1],px=ex((a+c)/2),py=ey(b)+13;ecrit('agrandi',px,py,'italic 13px '+SERIF,'#a9c7b8')}
+  if(outremer&&z<4&&W>760){const [a,b]=COINS[0],s='Antilles agrandies',font='400 '+(W<761?15:18)+'px '+SERIF,w=largeur(s,font),px=ex(a)+w/2+4,py=ey(b)-9;libre(px-w/2,py-15,w,20);ecrit(s,px,py,font,'#a9c7b8')}
 
   /* textes : le choix d'abord, puis les grandes communes, puis les voyageurs, puis le reste */
   if(W<=760){
@@ -1523,7 +1554,7 @@ function nomGroupe(c){
   if(c.groupe.length===1||c===lieuChoisi)return[nomLieu(c),''];
   const n={};for(const q of c.groupe)if(q.reg)n[q.reg]=(n[q.reg]||0)+1;
   const [r,v]=Object.entries(n).sort((a,b)=>b[1]-a[1])[0]||[],autres=c.groupe.length-1;
-  if(!trajetChoisi&&autres>1&&v>c.groupe.length/2&&!marques.some(q=>q!==c&&!q.semis&&q.chef===q&&q.reg===r))return[r,''];
+  if(!trajetChoisi&&autres>1&&v>c.groupe.length/2&&!marques.some(q=>q!==c&&!q.semis&&q.chef===q&&q.reg===r&&q.nom!=='Marie-Galante'))return[r,''];
   return autres===1?[nomLieu(c),'et '+nomLieu(c.groupe[1])]:[nomLieu(c),'et '+autres+' autres lieux']
 }
 
@@ -1554,7 +1585,7 @@ cc.addEventListener('pointerup',e=>{
   const q=vise(...ici(e));
   if(q?.f)choisirTrajet(q.f.t);
   else if(q?.c&&q.w&&W<=760&&parCommune())choisirLieu(q.c);
-  else if(q?.c){const c=q.c;if(c.groupe.length>1&&vc.k<kRef*60)cadrer(c.groupe.map(surCarte),800,kRef*70);else choisirLieu(c)}
+  else if(q?.c){const c=q.c;if(c.groupe.length>1&&vc.k<kRef*60*(dansLoupe(surCarte(c))?MED.z:1))cadrer(c.groupe.map(surCarte),800,kRef*70);else choisirLieu(c)}
   else if(lieuChoisi||trajetChoisi)choisirLieu(null)
 });
 cc.addEventListener('pointercancel',e=>doigts.delete(e.pointerId));
@@ -1607,7 +1638,7 @@ function cadrerChoix(ms){
       const long=Math.hypot(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys))>(medaillon(-60.97,0)[0]-medaillon(-61.84,0)[0])*.25;
       cadrer(cadreIles(pts,long),ms,kRef*70)
     }
-    else if(lieuChoisi){const [a,b]=surCarte(lieuChoisi),q=Math.max(vc.k,kRef*(lieuChoisi.zone==='Guadeloupe'?22:9));cadrer([[a,b]],ms,Math.min(q,kRef*60))}
+    else if(lieuChoisi){const [a,b]=surCarte(lieuChoisi),q=Math.max(vc.k/(dansLoupe([a,b])?MED.z:1),kRef*(lieuChoisi.zone==='Guadeloupe'?22:9));cadrer([[a,b]],ms,Math.min(q,kRef*60))}
     return
   }
   const z=zoneLibre(),pts=lieuChoisi?.points.length?[...lieuChoisi.points,ME]:P;
