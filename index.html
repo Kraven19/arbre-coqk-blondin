@@ -121,11 +121,6 @@ nav button{padding:0 6px;font-size:12px}
 #fratries{background:#092019;border:1px solid #547461;padding:0 14px;border-radius:12px}
 #fratries[aria-pressed=true]{background:var(--ink);color:#11352a}
 #carte{position:absolute;inset:0;width:100%;height:100%;z-index:1;background:#0d2b24;touch-action:none;cursor:grab}
-#communes{position:absolute;z-index:3;left:12px;right:12px;bottom:var(--bottom);display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#547461 transparent;padding-bottom:4px}
-#communes button{flex:none;background:#092019;border:1px solid #345a4b;border-radius:10px;padding:0 12px;font-size:14px}
-#communes button small{color:#bed3c7;margin-left:6px}
-#communes [aria-pressed=true]{background:var(--ink);color:#11352a}
-#communes [aria-pressed=true] small{color:#11352a}
 #commune{position:absolute;z-index:4;right:12px;top:136px;width:min(300px,100% - 24px);max-height:calc(100% - 136px - var(--bottom) - 130px);overflow:auto;background:#09231cf5;border:1px solid #345a4b;border-radius:14px;padding:12px}
 #commune h2{margin:0 40px 2px 0;font:400 22px/1.2 var(--serif)}
 #commune>small{color:#bed3c7}
@@ -178,7 +173,7 @@ nav button{padding:0 6px;font-size:12px}
 #tools{flex-wrap:wrap}}
 /* carte : début */
 #temps{position:absolute;z-index:3;left:12px;bottom:var(--bottom);display:flex;align-items:center;gap:10px;width:min(380px,100% - 236px);background:#092019;border-radius:12px;padding:0 14px 0 0}
-#temps[hidden],#communes[hidden],#geoControls[hidden]{display:none}
+#temps[hidden],#geoControls[hidden]{display:none}
 #rejouer{padding:0 14px;min-width:104px;flex:none;color:#11352a;background:#ffd9a0;border-radius:12px;font-size:15px}
 #an{flex:1;min-width:0;height:44px;margin:0;background:none;accent-color:#ffd9a0;cursor:pointer}
 #commune i{float:left;width:9px;height:9px;border-radius:50%;background:var(--b);margin:7px 10px 20px 0}
@@ -186,10 +181,6 @@ nav button{padding:0 6px;font-size:12px}
 #commune .en-cours{background:#ffffff14;box-shadow:-16px 0 #ffffff14,16px 0 #ffffff14}
 #commune[data-vue=liste] h2{margin-right:0}
 #commune[data-vue=liste] p{font-size:14px;color:#b4c9bb;margin:6px 0 10px}
-#communes{scrollbar-width:none;mask-image:linear-gradient(90deg,#000 calc(100% - 40px),#0000)}
-#communes button{display:flex;align-items:center;white-space:nowrap}
-#communes i{width:8px;height:8px;border-radius:50%;background:var(--b);margin-right:8px}
-#communes .bascule{position:sticky;left:0;z-index:1;background:#21483b;border-color:#547461}
 #commune{border-color:#ffffff24;box-shadow:0 12px 40px #0006;scrollbar-width:thin;scrollbar-color:#547461 transparent;top:72px;max-height:calc(100% - 72px - var(--bottom));width:min(330px,100% - 24px);padding:16px}
 #commune h2{color:var(--b)}
 #commune h3{margin:16px 0 4px;font:600 13px/1.3 Figtree,system-ui;color:#ffd9a0}
@@ -215,7 +206,6 @@ nav button{padding:0 6px;font-size:12px}
 #commune small{overflow:hidden}
 .geo:not(.geo-story) #tools{right:354px}
 #filtre[hidden]{display:none}
-#communes span{flex:none;align-self:center;font-size:13px;color:#ffd9a0;padding:0 4px 0 12px}
 @media(max-width:760px){
 #filtre{top:calc(66px + env(safe-area-inset-top,0px));right:10px;width:182px;font-size:13px;padding:0 4px}
 #rejouer{min-width:48px;padding:0}
@@ -223,7 +213,116 @@ nav button{padding:0 6px;font-size:12px}
 #temps{bottom:calc(var(--bottom) + 62px);width:calc(100% - 200px);gap:4px;padding-right:8px}
 #commune{left:12px;right:12px;width:auto;top:auto;bottom:calc(var(--bottom) + 116px);max-height:38%;padding:12px 14px}
 }
-/* carte : fin */
+/* Lecture et exploration */
+.geo{--or:#ffda9d;--haut:env(safe-area-inset-top,0px)}
+.geo :is(button,input,summary,select,a):focus-visible{outline:3px solid #ffdc97;outline-offset:-3px}
+#recit{top:calc(18px + var(--haut));bottom:18px;right:18px;width:min(64%,760px);padding:0 clamp(24px,4vw,56px) 36px;scroll-padding-top:68px;overflow-wrap:anywhere;scrollbar-color:#769888 transparent}
+#recit h2{font-size:clamp(30px,3vw,42px);line-height:1.16;margin:12px 0 16px}
+#recit h3{color:var(--ink);font-size:18px}
+#recit p{font-size:var(--taille,18px);line-height:1.7;margin:1.1em 0}
+#recit p:first-of-type{font-size:calc(var(--taille,18px) + 3px);line-height:1.55}
+#recit .rubrique{padding-top:30px;font-weight:600;letter-spacing:.14em;color:var(--or)}
+#recit .chapitre{font:400 20px/1.35 var(--serif);padding:18px 24px 18px 0}
+#recit .chapitre small{font:15px/1.45 Figtree,system-ui;color:#d0e2d7}
+#recit .chapitre small+small{font-size:14px;color:#b8d2c5}
+#recit .une{background:linear-gradient(115deg,#20473b,#10332b);padding:20px 30px 20px 20px;border:1px solid #507569;border-radius:14px;margin-bottom:16px}
+#recit .une:after{right:12px}
+#recit .une:hover{border-color:var(--or)}
+#recit .extrait{font:17px/1.5 Georgia,serif;color:#ffebcb;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin-top:12px}
+#recit .barre,#commune .barre{display:flex;align-items:center;gap:4px;position:sticky;top:0;z-index:2;background:#09231c;padding:6px 0;margin-bottom:14px;border-bottom:1px solid #ffffff24}
+#recit .barre button{padding:0 6px;min-width:44px;color:var(--or)}
+#recit .sommaire{position:static;font-size:15px;flex:1}
+#recit button:disabled{opacity:.5;cursor:default}
+#recit .actions{display:flex;gap:8px;flex-wrap:wrap;margin:24px 0 8px}
+#recit .actions button{background:#234c40;flex:1;padding:10px}
+#recit .actions button:hover,#explorer:hover,#commune .pied button:hover{background:#376452}
+#recit details{font-size:16px}
+#recit .recherche{display:flex;flex-wrap:wrap;gap:8px}
+#recit :is(input,select){background:#102f27;color:var(--ink);border:1px solid #5b8072;border-radius:10px;font:16px Figtree,system-ui;padding:10px;min-height:46px;max-width:100%;flex:1 1 152px}
+#recit input{flex-basis:100%}
+#recit input::placeholder{color:#bed3c7}
+#bilan{padding:12px 0;color:#ffda9d;font-size:15px}
+#explorer{position:absolute;z-index:4;bottom:var(--bottom);left:10px;right:10px;background:#224b3f;color:#fff4dc;border:1px solid #658a78;font-weight:600}
+#annee{color:#ffdcaa;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:15px}
+#instant{position:absolute;bottom:calc(100% + 6px);left:0;padding:6px 10px;background:#09231c;border-radius:9px;font-size:14px}
+#instant:empty{display:none}
+#commune{background:#09231c;scroll-padding-top:62px;overflow-wrap:anywhere;overscroll-behavior:contain}
+#commune .barre{top:-16px;margin:-16px 0 12px;justify-content:space-between;color:var(--or);font-size:14px}
+#commune .barre button{width:auto;color:inherit;border:none}
+#commune .barre .x{position:static;width:44px}
+#commune h2{margin-right:0}
+#commune button small,#commune .note,#commune h3,#commune>small{font-size:14px;color:#d2e5d9}
+#commune h3{color:var(--or)}
+#commune .pied{flex-wrap:wrap}
+#commune .pied button[data-arbre]{flex-basis:100%;background:#ffda9d;color:#11352a}
+#commune .pied button[data-t]{flex:1;font-size:15px}
+#commune button:hover{background:#ffffff12}
+#commune .legende{font-size:14px;color:#d2e5d9;line-height:1.6;border-top:1px solid #ffffff24;padding-top:12px}
+#commune .legende span{display:inline-block;margin-right:10px}
+#commune .legende span:before{content:"";display:inline-block;width:10px;height:10px;background:var(--couleur);border-radius:50%;margin-right:6px}
+@media(max-width:820px){
+ #recit{left:8px;right:8px;width:auto;top:calc(68px + var(--haut));bottom:var(--bottom);max-height:none;padding:0 16px 22px}
+ #recit.article:not(.plein){top:calc(22% + 48px + var(--haut))}
+ #recit h2{font-size:26px}
+ #recit .chapitre{font-size:18px}
+ #recit .rubrique{padding-top:16px}
+ #recit .barre{gap:0}
+ #recit .barre button{padding:0 3px}
+ #recit .actions button{flex-basis:150px}
+}
+@media(max-width:760px){
+ .geo #modes,#geoControls{left:10px;right:10px}
+ .geo #modes button,#geoControls button{flex:1;font-size:14px}
+ #geoControls div{width:100%}
+ #filtre{top:calc(122px + var(--haut));left:10px;width:calc(100% - 20px);font-size:15px;padding:0 10px;height:44px}
+ #temps{left:10px;bottom:calc(var(--bottom) + 52px);width:calc(100% - 20px);gap:10px;padding-right:12px}
+ #rejouer{min-width:82px;font-size:14px}
+ .geo:not(.geo-story) #tools{bottom:calc(var(--bottom) + 52px)}
+ .geo:has(#temps:not([hidden])):not(.geo-story) #tools{bottom:calc(var(--bottom) + 104px)}
+ .geo:has(#commune:not([hidden])) :is(#temps,#tools,#explorer),.geo.enLecture #tools{display:none!important}
+ #commune{left:10px;right:10px;top:auto;bottom:var(--bottom);max-height:42%;padding:0 14px 14px}
+ #commune[data-vue=liste],#commune.grande{top:calc(68px + var(--haut));max-height:none;z-index:5}
+ #commune .barre{top:0;margin:0 0 12px}
+ .geo:has(#commune:is([data-vue=liste],.grande):not([hidden])) :is(#geoControls,#filtre){display:none}
+}
+@media(max-height:550px){
+ #recit.article:not(.plein){top:calc(68px + var(--haut))}
+ #commune:not([hidden]){top:calc(68px + var(--haut));max-height:none}
+}
+@media(min-width:761px) and (max-height:550px){#commune:not([hidden]){top:72px;bottom:10px}}
+
+#annee{color:#ffdcaa;font-size:16px;font-weight:600}
+#instant{max-width:100%;font-size:15px;line-height:1.35;color:#fff4db}
+#recit .chapitre:focus-visible,#commune button:focus-visible{outline-offset:-3px}
+@media(max-width:820px){
+ .geo-story:has(#recit:not(.article),#recit.plein) #c{visibility:hidden}
+ #recit svg text{font-size:16px}
+}
+@media(max-height:550px) and (max-width:820px){.geo-story #c{visibility:hidden}}
+@media(min-width:520px) and (max-width:760px) and (max-height:550px){
+ .geo:not(.geo-story) :is(#modes,#geoControls,#filtre,#temps,#explorer){left:8px;right:auto;width:238px}
+ .geo:not(.geo-story) #modes{top:4px}
+ .geo:not(.geo-story) #geoControls{top:58px}
+ .geo:not(.geo-story) #filtre{top:112px;font-size:13px}
+ .geo:not(.geo-story) #tools{bottom:var(--bottom)!important;right:8px}
+ #commune:not([hidden]){left:8px;right:8px;top:58px;max-height:none;z-index:5}
+ #temps{gap:4px;padding-right:6px}
+ #annee{font-size:13px}
+ #instant{font-size:13px;bottom:calc(100% + 2px);max-height:48px;overflow:auto}
+}
+@media(max-height:550px) and (max-width:760px){
+ .geo:has(#commune:not([hidden])) :is(#geoControls,#filtre){display:none}
+}
+@media(max-width:519px) and (max-height:480px){
+ .geo:not(.geo-story) #geoControls{width:44%;right:auto}
+ .geo:not(.geo-story) #geoControls button{font-size:12px;padding:0 2px}
+ #filtre{left:auto;width:48%;top:calc(68px + var(--haut));font-size:13px}
+ .geo:not(.geo-story) #tools{bottom:calc(var(--bottom) + 52px)!important}
+ #temps{width:calc(100% - 150px);gap:4px;padding-right:4px}
+ #rejouer{min-width:40px;font-size:0}
+ #rejouer:first-letter{font-size:16px}
+ #annee{font-size:12px;white-space:normal;max-width:44px}
+}
 </style>
 <div id="app">
 <div id="modes" role="group" aria-label="Rubriques">
@@ -231,11 +330,11 @@ nav button{padding:0 6px;font-size:12px}
 <button id="e-lieux" aria-pressed="false">Lieux</button>
 <button id="e-histoires" aria-pressed="false">Histoires</button>
 </div>
-<div id="geoControls" hidden><div><button id="v-carte" aria-pressed="true">Carte</button><button id="v-branches" aria-pressed="false">Sur les branches</button></div></div><select id="filtre" hidden aria-label="Parcours affichés"></select>
+<div id="geoControls" hidden><div><button id="v-carte" aria-pressed="true">Carte</button><button id="v-branches" aria-pressed="false">Par branche</button></div></div><select id="filtre" hidden aria-label="Parcours affichés"></select>
 <canvas id="carte" hidden role="img" aria-label="Carte des communes de la famille"></canvas>
-<div id="temps" hidden><button id="rejouer" aria-label="Rejouer les parcours dans le temps">▶ Rejouer</button><input id="an" type="range" aria-label="Année"></div>
-<section id="communes" hidden aria-label="Communes"></section>
-<section id="commune" hidden aria-live="polite"></section>
+<div id="temps" hidden><button id="rejouer" aria-label="Rejouer les parcours dans le temps">▶ Rejouer</button><input id="an" type="range" aria-label="Année"><span id="annee">Toutes dates</span><span id="instant" role="status"></span></div>
+<button id="explorer" hidden aria-controls="commune"></button>
+<section id="commune" hidden tabindex="-1" aria-labelledby="titreLieu"></section>
 <aside id="recit" hidden aria-label="Histoires de famille" tabindex="-1"></aside>
 <div id="repere" hidden></div>
 <canvas id="c" tabindex="0" role="img" aria-label="Arbre généalogique. Flèches pour se déplacer, plus et moins pour zoomer, zéro pour tout voir."></canvas>
@@ -536,7 +635,7 @@ function quadrillageMetro(){
   g.stroke();g.restore()
 }
 const stars=Array.from({length:260},()=>[Math.random(),Math.random(),Math.random()]);
-let boxes=[],ui=[],targets=[];const rects=()=>{ui=['#find','#tools','#nav','#card','#lines','#journey','#modes','#geoControls','#communes','#commune','#temps','#filtre'].map(q=>document.querySelector(q)).filter(e=>e.offsetWidth&&getComputedStyle(e).visibility!='hidden').map(e=>{const b=e.getBoundingClientRect();return[b.left,b.top,b.width,b.height]})};
+let boxes=[],ui=[],targets=[];const rects=()=>{ui=['#find','#tools','#nav','#card','#lines','#journey','#modes','#geoControls','#explorer','#commune','#temps','#filtre','#instant'].map(q=>document.querySelector(q)).filter(e=>e.offsetWidth&&getComputedStyle(e).visibility!='hidden').map(e=>{const b=e.getBoundingClientRect();return[b.left,b.top,b.width,b.height]})};
 const free=(x,y,w,h)=>{for(const b of boxes)if(x<b[0]+b[2]&&x+w>b[0]&&y<b[1]+b[3]&&y+h>b[1])return false;boxes.push([x,y,w,h]);return true};
 const text=(s,x,y,col,a,font)=>{g.font=font;g.textAlign='center';g.globalAlpha=a;g.lineWidth=4;g.strokeStyle='#0d2b24';g.strokeText(s,x,y);g.fillStyle=col;g.fillText(s,x,y)};
 let last=0,g0=0,avantLieux=null,heros=null;
@@ -555,7 +654,62 @@ function carteRecit(cle){
   return '<svg viewBox="0 0 400 168" role="img" aria-label="'+esc(points.map(a=>a[2]).join(', '))+'"><path fill="#356452" stroke="#688777" d="'+DATA.fonds[fond]+'"/>'+
     points.map(([x,y,nom,dy,dx=0])=>'<circle cx="'+x+'" cy="'+y+'" r="4" fill="#ffe1a3" stroke="#092019"/><text x="'+(x+dx)+'" y="'+(y+dy)+'" text-anchor="middle">'+esc(nom)+'</text>').join('')+'</svg>'
 }
+let chapitre=-1,tailleTexte=18;
+const indexRecits={q:'',branche:'',theme:'',y:0,dernier:-1};
+const themes=[
+ ['Mariages',/\b(mariage|marie|marient|epouse|noces)\b/],
+ ['Métiers',/\b(metier|magasin|gerance|cultivat\w+|artisan|domestique\w*|ouvrier\w*|travail\w*|marchand\w*|meunier\w*|boulanger\w*|charpentier\w*)\b/],
+ ['Guerres',/\b(guerre|front|soldat\w*|regiment|militaire\w*|mobilise)\b/],
+ ['Liberté et esclavage',/\b(affranchi\w*|esclave\w*|esclavage|abolition|libres?)\b/]
+];
+const catalogue=DATA.recits.map(([id,titre,lieu,noms,texte],i)=>{
+  const contenu=norm([titre,lieu,noms,...texte].join(' '));
+  return {i,id,contenu,branches:[...new Set(P.filter(p=>p.id===id&&p.g>=2).map(p=>p.q))],
+    themes:themes.filter(([,test])=>test.test(contenu)).map(([nom])=>nom)}
+});
+function entree(i,une=false){
+  const [,titre,lieu,noms,texte]=DATA.recits[i];
+  return '<button class="chapitre'+(une?' une':'')+'" data-index="'+i+'">'+esc(titre)+'<small>'+esc(noms)+'</small><small>'+esc(lieu)+'</small>'+
+    (une?'<span class="extrait">'+esc(texte[0])+'</span>':'')+'</button>'
+}
+function resultatsRecits(){
+  const {q,branche,theme}=indexRecits,mots=norm(q).trim().split(/\s+/);
+  const items=catalogue.filter(r=>(!branche||r.branches.includes(+branche))&&(!theme||r.themes.includes(theme))&&mots.every(m=>r.contenu.includes(m)));
+  const libre=!q&&!branche&&!theme;
+  $('bilan').textContent=items.length?(libre?'À découvrir · ':'')+items.length+(items.length>1?' histoires':' histoire'):'Aucun récit trouvé';
+  $('resultats').innerHTML=items.map((r,j)=>entree(r.i,libre&&!j)).join('')||'<button class="suite" data-reset>Effacer les filtres</button>'
+}
+function sommaireRecits(panneau){
+  const filtre=(cle,label,options)=>options.length>1?'<select aria-label="'+label+'" data-cle="'+cle+'"><option value="">'+label+'</option>'+
+    options.map(([v,n])=>'<option value="'+esc(v)+'"'+(String(v)===indexRecits[cle]?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select>':'';
+  panneau.innerHTML='<div class="rubrique">Sommaire</div><h2>Histoires de famille</h2>'+
+    (catalogue.length>5?'<div class="recherche"><input type="search" data-cle="q" value="'+esc(indexRecits.q)+'" aria-label="Rechercher dans les histoires" placeholder="Nom, lieu ou mot du récit">'+
+      filtre('branche','Toutes les branches',REG.map((r,i)=>[i,r.n]).filter(([i])=>catalogue.some(c=>c.branches.includes(i))))+
+      filtre('theme','Tous les thèmes',themes.filter(([n])=>catalogue.some(c=>c.themes.includes(n))).map(([n])=>[n,n]))+'</div>':'')+
+    '<div id="bilan" role="status"></div><div id="resultats"></div>';
+  resultatsRecits()
+}
+$('recit').oninput=e=>{
+  const cle=e.target.dataset.cle;if(!cle)return;
+  indexRecits[cle]=e.target.value;indexRecits.y=0;indexRecits.dernier=-1;resultatsRecits()
+};
+function suiteRecit(i,p){
+  const trajet=parId.get(p.id),lieux=communes.filter(c=>c.gens.has(p.id));
+  const proches=[p.d.pere,p.d.mere,p.ch?.id,...(p.d.mariages||[]).map(m=>m.avec)].filter(Boolean);
+  const lie=catalogue.find(c=>c.i!==i&&(c.id===p.id||proches.includes(c.id)));
+  const suivant=lie?.i??((i+1)%catalogue.length);
+  return '<div class="actions"><button data-personne>Voir dans l’arbre</button>'+
+    (trajet||lieux.length?'<button data-carte>Voir '+(trajet?'le parcours':'la commune')+'</button>':'')+'</div>'+
+    (catalogue.length>1?'<div class="rubrique">'+(lie?'Dans la même famille':'Histoire suivante')+'</div>'+entree(suivant):'')
+}
+function ajusterTexte(){
+  $('recit').style.setProperty('--taille',tailleTexte+'px');
+  for(const b of $('recit').querySelectorAll('[data-taille]'))b.disabled=tailleTexte+Number(b.dataset.taille)>26||tailleTexte+Number(b.dataset.taille)<16
+}
 function modeRecit(i){
+  chapitre=i;
+  $('recit').classList.toggle('article',i>=0&&i!==null);
+  $('recit').classList.remove('plein');
   const panneau=$('recit'),actif=i!==null;
   $('app').classList.toggle('geo-story',actif);
   cv.tabIndex=actif?-1:0;fly=null;vel=[0,0];hov=null;cv.style.cursor='';
@@ -564,25 +718,46 @@ function modeRecit(i){
   if(!actif){cam=fit(view);moved=false;return}
   const r=DATA.recits[i];
   if(!r){
-    panneau.innerHTML='<div class="rubrique">Histoires de famille</div><h2>Quelle histoire suivre ?</h2>'+DATA.recits.map((a,j)=>
-      '<button class="chapitre" data-index="'+j+'">'+esc(a[1])+'<small>'+esc(a[3])+'</small><small>'+esc(a[2])+'</small></button>').join('')
+    sommaireRecits(panneau)
   }else{
     const [id,titre,lieu,personnes,texte,source,carte,liens=[]]=r;
     heros=P.find(p=>p.id===id);
     panneau.style.setProperty('--b',heros.col);
-    panneau.innerHTML='<button class="sommaire" data-index="-1">‹ Toutes les histoires</button><small>'+esc(lieu)+'</small><h2>'+esc(titre)+'</h2><h3>'+esc(personnes)+'</h3>'+
+    panneau.innerHTML='<div class="barre"><button class="sommaire" data-index="-1">‹ Toutes les histoires</button><button data-taille="-2" aria-label="Réduire le texte">A−</button><button data-taille="2" aria-label="Agrandir le texte">A+</button></div><small>'+esc(lieu)+'</small><h2>'+esc(titre)+'</h2><h3>'+esc(personnes)+'</h3>'+
       carteRecit(carte)+(carte==='migration'?'<div class="trajet">Selles-sur-Nahon · Mariage en 1936<br>Jazennes · Première gérance<br>Saint-André-de-Lidon · Deuxième gérance</div>':'')+
       texte.map(t=>'<p>'+esc(t)+'</p>').join('')+'<details><summary>Sources et témoignages</summary>'+esc(source)+
       liens.map(([nom,url])=>'<a target="_blank" rel="noopener noreferrer" href="'+esc(url.startsWith('https://')?url:'https://www.geneanet.org/registres/view/'+url)+'">'+esc(nom)+' ↗</a>').join('')+
       (reperes[carte]?'<small>Fond de carte · Natural Earth via World Atlas. Repères approximatifs.</small>':'')+'</details>'+
-      '<button class="suite" data-index="-1">Choisir une autre histoire</button>'
+      suiteRecit(i,heros)
   }
-  panneau.scrollTop=0;panneau.focus({preventScroll:true})
+  ajusterTexte();
+  panneau.scrollTop=r?0:indexRecits.y;
+  const retour=!r&&panneau.querySelector('[data-index="'+indexRecits.dernier+'"]');
+  (retour||panneau).focus({preventScroll:true})
 }
-$('recit').onclick=e=>{const b=e.target.closest('button[data-index]');if(b)modeRecit(+b.dataset.index)};
+$('recit').onscroll=()=>{
+  const r=$('recit');
+  if(chapitre<0)return;
+  if(r.scrollTop>64&&r.scrollHeight>H-64)r.classList.add('plein');
+  else if(!r.scrollTop)r.classList.remove('plein')
+};
+$('recit').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.hasAttribute('data-reset')){Object.assign(indexRecits,{q:'',theme:'',branche:'',y:0,dernier:-1});modeRecit(-1)}
+  else if(b.dataset.taille){tailleTexte+=+b.dataset.taille;ajusterTexte()}
+  else if(b.hasAttribute('data-personne')){const p=heros;rubriqueVers('arbre');choose(p,true)}
+  else if(b.hasAttribute('data-carte')){
+    const t=parId.get(heros.id),c=communes.find(c=>c.gens.has(heros.id));
+    vueLieux='carte';listeCarte=t?FILTRES.find(f=>f.liste.includes(t)).id:'communes';
+    lieuChoisi=trajetChoisi=null;defileListe=0;rubriqueVers('lieux');t?choisirTrajet(t):choisirLieu(c)
+  }else if(b.dataset.index!=null){
+    if(chapitre<0){indexRecits.y=$('recit').scrollTop;indexRecits.dernier=+b.dataset.index}
+    modeRecit(+b.dataset.index)
+  }
+};
 function cadrerRecit(){
-  const b=$('recit').getBoundingClientRect(),large=W>820||H<=550;
-  const w=large?b.left:W,h=large?H-78:b.top-66;
+  const b=$('recit').getBoundingClientRect(),large=W>820;
+  const w=large?b.left:W,h=large?H-78:Math.max(24,b.top-66);
   const [x,y,u,v]=L[view].fit,k=Math.max(.001,Math.min((w-32)/(u-x+100),(h-20)/(v-y+100)));
   cam={x:(x+u)/2+(W-w)/2/k,y:(y+v)/2+(H/2-65-h/2)/k,k}
 }
@@ -674,11 +849,11 @@ for(const t of TRAJETS)if(t.genre==='deces')for(const m of t.d.mariages||[]){
   const u=parId.get(m.avec),a=t.suite.at(-1).c,b=u?.genre==='depart'&&u.suite.at(-1).c;
   if(b&&111*Math.hypot((a.lon-b.lon)*CL,a.lat-b.lat)<40)t.genre='depart'
 }
-const GENRES={depart:'Sa vie continue loin de son lieu de naissance',contraint:'Déplacement en esclavage',deces:'Mort loin de chez soi',proche:'D’un village à l’autre'};
-const DITS={grands:['Ils ont changé de région','Nés dans une région, ils se marient, ont des enfants ou s’installent dans une autre. L’année est la première trace datée dans le nouveau lieu, pas la date du départ.'],
-  deces:['Morts loin de chez eux','Seul leur décès est connu ailleurs : hôpital, guerre ou fin de vie. Cela ne prouve pas une installation.'],
-  proche:['D’un village à l’autre','Des vies qui passent d’une commune à sa voisine.'],communes:['','Là où les actes placent les ancêtres.']};
-const FILTRES=[['grands','Grands déplacements',['depart','contraint']],['deces','Morts loin de chez eux',['deces']],['proche','D’un village à l’autre',['proche']],['communes','Toutes les communes',[]]]
+const GENRES={depart:'Sa vie continue loin de son lieu de naissance',contraint:'Déplacement en esclavage',deces:'Mort loin de chez soi',proche:'Déplacements locaux'};
+const DITS={grands:['Grands déplacements','Choisissez un nom pour suivre ses étapes. Les dates renvoient aux traces connues, le départ peut être antérieur.'],
+  deces:['Décès loin du lieu de naissance','Seul leur décès est connu ailleurs : hôpital, guerre ou fin de vie. Cela ne prouve pas une installation.'],
+  proche:['Déplacements locaux','Des vies qui passent d’une commune à sa voisine.'],communes:['','Là où les actes placent les ancêtres.']};
+const FILTRES=[['grands','Grands déplacements',['depart','contraint']],['deces','Décès loin du lieu de naissance',['deces']],['proche','Déplacements locaux',['proche']],['communes','Toutes les communes',[]]]
   .map(([id,nom,g])=>({id,nom,g,titre:DITS[id][0],dit:DITS[id][1],liste:TRAJETS.filter(t=>g.includes(t.genre))})).filter(f=>f.id==='communes'||f.liste.length);
 const filtre=()=>FILTRES.find(f=>f.id===listeCarte)||FILTRES.at(-1);
 /* deux époux qui font le même chemin gardent chacun leur fil */
@@ -703,20 +878,21 @@ function scenes(){
   SCENES=l.map((f,i)=>({f,s:.8+i*pas}));FIN=(SCENES.at(-1)?.s||0)+2.2
 }
 $('an').min=AN0;$('an').max=AN1;$('an').value=AN1;
-function poseAnnee(a){annee=a==null||a>=AN1?null:Math.round(a);$('an').value=annee??AN1;$('an').setAttribute('aria-valuetext',annee??'Toutes les époques')}
-const etiqueteLecture=()=>$('rejouer').textContent=(lecture?'❚❚':'▶')+(W<761?'':lecture?' Arrêter':' Rejouer');
+function poseAnnee(a){annee=a==null||a>=AN1?null:Math.round(a);$('an').value=annee??AN1;$('an').setAttribute('aria-valuetext',annee??'Toutes les époques');$('annee').textContent=annee??'Toutes dates'}
+const etiqueteLecture=()=>$('rejouer').textContent=(lecture?'❚❚':'▶')+(lecture?' Arrêter':' Rejouer');
 function lire(oui){
-  if(oui){lieuChoisi=trajetChoisi=null;scenes();for(const f of FILS)f.v=0;for(const c of toutes)c.v=0;poseAnnee(AN0);lecture={s:0,f:null};cadreCarte();montrerLieux()}
-  else lecture=null;
-  etiqueteLecture();$('rejouer').setAttribute('aria-label',oui?'Arrêter':'Rejouer les parcours dans le temps')
+  if(oui){resetListe();lieuChoisi=trajetChoisi=null;scenes();for(const f of FILS)f.v=0;for(const c of toutes)c.v=0;poseAnnee(AN0);lecture={s:0,f:null};cadreCarte();montrerLieux()}
+  else{lecture=null;$('instant').textContent='';$('app').classList.remove('enLecture');$('commune').querySelector('.en-cours')?.classList.remove('en-cours')}
+  rects();etiqueteLecture();$('rejouer').setAttribute('aria-label',oui?'Arrêter':'Rejouer les parcours dans le temps')
 }
-$('rejouer').onclick=()=>{if(lecture){lire(false);poseAnnee(null)}else lire(true)};
+$('rejouer').onclick=()=>{if(lecture){lire(false);poseAnnee(null);rects()}else lire(true)};
 $('an').oninput=()=>{lecture&&lire(false);poseAnnee(+$('an').value)};
 
 /* ---------- la caméra ---------- */
 function zoneLibre(){
   const f=$('commune'),etroit=W<=760,ouvert=!f.hidden;
-  return{g:20,d:ouvert&&!etroit?f.offsetLeft-20:W-20,h:etroit?128:H<560?70:104,b:ouvert&&etroit?f.offsetTop-14:H-(etroit?142:84)}
+  if(etroit&&W>=520&&H<=550)return{g:252,d:W-8,h:4,b:H-8};
+  return{g:20,d:ouvert&&!etroit?f.offsetLeft-20:W-20,h:etroit?(vueLieux==='carte'?172:120):H<560?70:104,b:ouvert&&etroit&&!listeOuverte?Math.max(f.offsetTop-14,H*.54):H-(etroit?136:84)}
 }
 function cadrer(pts,ms,kmax=1e9){
   const z=zoneLibre(),xs=pts.map(a=>a[0]),ys=pts.map(a=>a[1]),u=Math.min(...xs),v=Math.max(...xs),a=Math.min(...ys),b=Math.max(...ys);
@@ -818,6 +994,8 @@ function dessineCarte(t=performance.now()){
     const enCours=lecture.f;
     if(avant)lecture.f=[...SCENES.slice(Math.max(0,n-6),n)].reverse().find(q=>q.f)?.f||lecture.f;
     if(lecture.f!==enCours){
+      const etape=lecture.f;
+      $('instant').textContent=etape.t.nom+' · '+(etape.avant?'avant ':etape.apres?'après ':'')+etape.an+' · '+nomLieu(etape.a)+' → '+nomLieu(etape.b);rects();
       const f=$('commune');f.querySelector('.en-cours')?.classList.remove('en-cours');
       const b=f.querySelector('[data-t="'+TRAJETS.indexOf(lecture.f?.t)+'"]');
       if(b){b.classList.add('en-cours');f.scrollTo({top:b.offsetTop-f.clientHeight*.4,behavior:still?'auto':'smooth'})}
@@ -831,8 +1009,10 @@ function dessineCarte(t=performance.now()){
   cg.setTransform(1,0,0,1,0,0);cg.globalAlpha=1;cg.drawImage(fond,0,0);
   cg.setTransform(r,0,0,r,0,0);cg.textAlign='center';cg.lineJoin=cg.lineCap='round';
   const pris=ui.map(a=>[...a]);etiquettes=[];
-  const libre=(a,b,w,h)=>{if(a<4||a+w>W-4||pris.some(q=>a<q[0]+q[2]&&a+w>q[0]&&b<q[1]+q[3]&&b+h>q[1]))return false;pris.push([a,b,w,h]);return true};
-  const ecrit=(s,a,b,font,coul,alpha=1)=>{cg.globalAlpha=alpha;cg.font=font;cg.lineWidth=3.5;cg.strokeStyle='#0b2720';cg.strokeText(s,a,b);cg.fillStyle=coul;cg.fillText(s,a,b);cg.globalAlpha=1};
+  const libre=(a,b,w,h)=>{if(a<4||a+w>W-4||b<2||b+h>H-2||pris.some(q=>a<q[0]+q[2]&&a+w>q[0]&&b<q[1]+q[3]&&b+h>q[1]))return false;pris.push([a,b,w,h]);return true};
+  const textes=[];
+  const ecrit=(s,a,b,font,coul,alpha=1)=>textes.push([s,a,b,font,coul,alpha,cg.textAlign]);
+  const tracerTexte=([s,a,b,font,coul,alpha,align])=>{cg.textAlign=align;cg.globalAlpha=alpha;cg.font=font;cg.lineWidth=3.5;cg.strokeStyle='#0b2720';cg.strokeText(s,a,b);cg.fillStyle=coul;cg.fillText(s,a,b);cg.globalAlpha=1};
   const largeur=(s,font)=>{cg.font=font;return cg.measureText(s).width};
   const passe=still?1:1-Math.exp(-dt/130);
 
@@ -891,7 +1071,7 @@ function dessineCarte(t=performance.now()){
     pris.push([c.x-q*.8,c.y-q*.8,q*1.6,q*1.6])
   }
   cg.globalAlpha=1;
-  if(outremer&&z<4){const [a,b]=COINS[0],s='Antilles',font='400 '+(W<761?15:18)+'px '+SERIF,w=largeur(s,font),px=ex(a)+w/2+4,py=ey(b)-9;libre(px-w/2,py-15,w,20);ecrit(s,px,py,font,'#a9c7b8')}
+  if(outremer&&z<4&&(W>760||!noms.length)){const [a,b]=COINS[0],s='Antilles',font='400 '+(W<761?15:18)+'px '+SERIF,w=largeur(s,font),px=ex(a)+w/2+4,py=ey(b)-9;libre(px-w/2,py-15,w,20);ecrit(s,px,py,font,'#a9c7b8')}
 
   /* textes : le choix d'abord, puis les grandes communes, puis les voyageurs, puis le reste */
   const nomme=(c,fort)=>{
@@ -904,32 +1084,65 @@ function dessineCarte(t=performance.now()){
       etiquettes.push({c,x:px-w/2,y:py-14,w,h});return true}
   };
   const restent=[];
-  for(const c of marques){if(cibles?.has(c)||(!cibles&&c.n>=(listeCarte==='communes'?12:5)))nomme(c,!!cibles&&(c===lieuChoisi?.chef||!!trajetChoisi));else if(!c.semis||z>7&&!cibles)restent.push(c)}
-  const muets=[];noms.sort((a,b)=>b[3]-a[3]||b[2]-a[2]);
-  for(const [f,pt,d,vif] of noms){
-    const fs=vif?14.5:13,font='600 '+fs+'px '+FONT,an=f.an?' · '+(f.avant?'avant ':f.apres?'après ':'')+f.an:'',s=f.t.court,w0=largeur(s,font),w=w0+largeur(an,'400 '+fs+'px '+FONT)+8;
-    if(!vif&&d<w*.8){muets.some(m=>m[0].t===f.t)||muets.push([f,pt]);continue}
-    for(const u of [.5,.38,.62,.28,.72,.2]){
-      const [px,py]=pt(u);if(!libre(px-w/2,py-17,w,19))continue;
-      cg.textAlign='left';ecrit(s,px-w/2+4,py-3,font,vif?CREAM:'#e6efe3');if(an)ecrit(an,px-w/2+4+w0,py-3,'400 '+fs+'px '+FONT,'#ffd9a0');cg.textAlign='center';
-      etiquettes.push({f,x:px-w/2,y:py-17,w,h:22});break
-    }
+  for(const c of marques){if(c.nom==='Afrique'||cibles?.has(c)||(!cibles&&c.n>=(listeCarte==='communes'?12:5)))nomme(c,!!cibles&&(c===lieuChoisi?.chef||!!trajetChoisi));else if(!c.semis||z>7&&!cibles)restent.push(c)}
+  // Les noms passent avant les dates et les repères géographiques secondaires.
+  // Une ligne de rappel relie au fil les noms décalés pour éviter une collision.
+  const rappels=[],libelles=new Map(),homonymes=new Map();
+  for(const [f] of noms){
+    if(!homonymes.has(f.t.court))homonymes.set(f.t.court,new Set());
+    homonymes.get(f.t.court).add(f.t)
   }
-  if(muets.length&&muets.length<13&&listeCarte!=='proche'&&!cibles&&W>760){
-    muets.sort((a,b)=>a[1](.5)[1]-b[1](.5)[1]);
-    const bord=Math.min(...muets.map(([f,pt])=>Math.min(f.a.x,f.b.x,pt(.5)[0])))-46,cy=muets.reduce((n,[,pt])=>n+pt(.5)[1],0)/muets.length,h=26;
-    let y0=clamp(cy-(muets.length-1)*h/2,150,H-110-muets.length*h);
-    for(const [f,pt] of muets){
-      const vu=choisi===f.t,font='600 13px '+FONT,an=f.an?(f.apres?'après ':'')+f.an:'',w0=largeur(f.t.court,font),wa=largeur(an,'400 13px '+FONT),w=w0+wa+8,x1=bord,[qx,qy]=pt(.5);
-      if(x1-w<8){y0+=h;continue}
-      if(!libre(x1-w,y0-14,w,20)){y0+=h;continue}
-      cg.globalAlpha=vu?.95:choisi?.12:.38;cg.strokeStyle=f.t.col;cg.lineWidth=vu?1.6:1;cg.beginPath();cg.moveTo(x1+6,y0-4);cg.bezierCurveTo(x1+30,y0-4,qx-26,qy,qx,qy);cg.stroke();
-      cg.globalAlpha=vu||!choisi?1:.35;const al=cg.globalAlpha;cg.textAlign='right';ecrit(f.t.court,x1,y0,font,CREAM,al);ecrit(an,x1-w0-8,y0,'400 13px '+FONT,'#ffd9a0',al);cg.textAlign='center';
-      etiquettes.push({f,x:x1-w,y:y0-14,w,h:22});y0+=h
+  noms.sort((a,b)=>b[3]-a[3]||b[2]-a[2]);
+  for(const [f,pt,d,vif] of noms){
+    if(libelles.has(f.t)&&!vif){rappels.push({f,pt});continue}
+    const fs=vif?15:13,font='600 '+fs+'px '+FONT,s=f.t.court,w0=largeur(s,font),ambigu=homonymes.get(s).size>1&&f.an;
+    const date=f.an?' · '+(f.avant?'avant ':f.apres?'après ':'')+f.an:'';
+    const largeurDate=largeur(date,'400 '+fs+'px '+FONT);
+    let place=false;
+    for(const avecDate of [true,false]){
+      const w=w0+(avecDate?largeurDate:0)+10;
+      if(d<w*.65&&avecDate||ambigu&&!avecDate)continue;
+      for(const u of [.5,.38,.62,.28,.72,.2,.8]){
+        const [px,py]=pt(u),x=px-w/2,y=py-11;
+        if(!libre(x,y,w,21))continue;
+        cg.textAlign='left';ecrit(s,x+5,y+15,font,CREAM);
+        if(avecDate&&date)ecrit(date,x+5+w0,y+15,'400 '+fs+'px '+FONT,'#ffd9a0');
+        cg.textAlign='center';etiquettes.push({f,x,y,w,h:21});libelles.set(f.t,{x,y,w});place=true;break
+      }
+      if(place)break
+    }
+    if(!place)rappels.push({f,pt,font,s:ambigu?s+' · '+f.an:s,w:largeur(ambigu?s+' · '+f.an:s,font)+10})
+  }
+  rappels.sort((a,b)=>a.pt(.5)[1]-b.pt(.5)[1]);
+  const relier=(f,px,py,x,y,w)=>{
+    const bout=clamp(px,x,x+w);
+    cg.globalAlpha=.72;cg.strokeStyle=f.t.col;cg.lineWidth=1.1;
+    cg.beginPath();cg.moveTo(px,py);cg.lineTo(bout,y+10);cg.stroke();
+    cg.fillStyle=f.t.col;cg.beginPath();cg.arc(px,py,2,0,TAU);cg.fill();cg.globalAlpha=1
+  };
+  for(const {f,pt,font,w,s} of rappels){
+    const [px,py]=pt(.5),droite=W>760?$('commune').offsetLeft-8:W-5;
+    if(px<0||px>W||py<0||py>H||droite<w)continue;
+    const deja=libelles.get(f.t);
+    if(deja){relier(f,px,py,deja.x,deja.y,deja.w);continue}
+    const gauche=px<droite*.5;
+    let place=false;
+    for(let i=0;i<2*Math.ceil(H/21)&&!place;i++){
+      const y=Math.round(py/21)*21-10+(i%2?1:-1)*Math.ceil(i/2)*21;
+      if(y<2||y>H-22)continue;
+      const pistes=[clamp(gauche?px-w-34:px+34,5,droite-w),clamp(gauche?px+34:px-w-34,5,droite-w)];
+      if(W<=760)pistes.push(5,droite-w);
+      else if(i>=3)pistes.push(clamp(px-w-112,5,droite-w),clamp(px+112,5,droite-w));
+      for(const x of pistes){
+        if(!libre(x,y,w,20))continue;
+        relier(f,px,py,x,y,w);libelles.set(f.t,{x,y,w});
+        ecrit(s,x+w/2,y+15,font,CREAM);
+        etiquettes.push({f,x,y,w,h:20});place=true;break
+      }
     }
   }
   if(!lecture)for(const c of restent)if(c.n>2||z>2.4||c.zone==='ailleurs'||!marques.some(o=>o!==c&&Math.hypot(o.x-c.x,o.y-c.y)<58))nomme(c);
-  for(const [nom,lon,lat] of REPERES){
+  if(!noms.length||z>2)for(const [nom,lon,lat] of REPERES){
     if(COMMUNES.has(nom))continue;
     const [a,b]=monde(lon,lat),px=ex(a),py=ey(b),font='12.5px '+FONT,w=largeur(nom,font)+6;
     if(!libre(px-w/2,py-3,w,20))continue;
@@ -937,15 +1150,12 @@ function dessineCarte(t=performance.now()){
   }
   for(const [nom,lon,lat] of [['France',3.4,46.2],['Espagne',-4,40.2],['Algérie',2.5,34.6],['Maroc',-6,32.4],['Italie',12,42.8],['Angleterre',-1.2,52.4]]){
     const [a,b]=monde(lon,lat),px=ex(a),py=ey(b),font='400 17px '+SERIF,w=largeur(nom,font)+10;
-    if(z<7&&libre(px-w/2,py-14,w,20))ecrit(nom,px,py,font,'#5b8272')
+    if((!noms.length||z>2)&&z<7&&libre(px-w/2,py-14,w,20))ecrit(nom,px,py,font,'#5b8272')
   }
 
-  /* l'année et la personne en route */
-  if(annee!=null){
-    const petit=W<761,f=lecture?.f,X=petit?W-16:20,Y=petit?150:H-150;cg.textAlign=petit?'right':'left';
-    ecrit(String(annee),X,Y,'400 '+(petit?38:72)+'px '+SERIF,CREAM);
-    if(f&&f.v>0){ecrit(f.t.nom,X,Y+(petit?24:30),'600 '+(petit?15:18)+'px '+FONT,f.t.col);ecrit(nomLieu(f.a)+' → '+nomLieu(f.b),X,Y+(petit?43:53),(petit?13:15)+'px '+FONT,'#cfe0d4')}
-  }
+  // Peindre tous les libellés au-dessus des traits de rappel.
+  textes.forEach(tracerTexte);
+  /* La date et l’étape sont affichées en HTML dans la barre de lecture. */
   /* échelle : elle ne vaut pas pour le médaillon */
   if(!lecture&&W>760&&(!outremer||x>COINS[1][0])){
     const km=[1,2,5,10,20,50,100,200,500].find(d=>d/111.2*k>60)||500,by=H-84;
@@ -991,11 +1201,42 @@ cc.addEventListener('pointerup',e=>{
 cc.addEventListener('pointercancel',e=>doigts.delete(e.pointerId));
 cc.addEventListener('pointerleave',()=>survolFil=null);
 cc.addEventListener('wheel',e=>{e.preventDefault();zoomCarte(Math.exp(-e.deltaY*.0016),...ici(e))},{passive:false});
-new ResizeObserver(()=>requestAnimationFrame(()=>{if(!cc.hidden){montrerLieux();if(lieuChoisi||trajetChoisi)cadrerChoix();else cadreCarte()}})).observe($('app'));
+new ResizeObserver(()=>requestAnimationFrame(()=>{if(rubrique==='lieux'){montrerLieux();if(!cc.hidden)cadreCarte();cadrerChoix()}})).observe($('app'));
 
 /* ---------- les choix ---------- */
-function choisirLieu(c){lecture&&lire(false);poseAnnee(null);lieuChoisi=c;trajetChoisi=null;montrerLieux();cadrerChoix(700)}
-function choisirTrajet(t){lecture&&lire(false);poseAnnee(null);trajetChoisi=t;lieuChoisi=null;montrerLieux();cadrerChoix(900)}
+let listeOuverte=false,retourLieu='',depuisListe=false;
+function ouvrirFiche(){
+  survolFil=null;listeOuverte=false;
+  $('commune').classList.remove('grande');
+  montrerLieux();cadrerChoix(700);
+  $('commune').focus({preventScroll:true})
+}
+function choisirLieu(c){
+  if(!c){fermerFiche();return}
+  if(lecture)lire(false);poseAnnee(null);lieuChoisi=c;trajetChoisi=null;ouvrirFiche()
+}
+function choisirTrajet(t){
+  if(lecture)lire(false);poseAnnee(null);
+  const groupe=FILTRES.find(f=>f.liste.includes(t));
+  if(vueLieux!=='carte'||groupe.id!==listeCarte){
+    vueLieux='carte';listeCarte=groupe.id;depuisListe=false;retourLieu='';defileListe=0;
+    lieuChoisi=trajetChoisi=null;montrerLieux();cadreCarte()
+  }
+  trajetChoisi=t;lieuChoisi=null;ouvrirFiche()
+}
+function fermerFiche(){
+  const f=$('commune'),fiche=!!(lieuChoisi||trajetChoisi);
+  listeOuverte=fiche&&depuisListe&&W<=760;
+  lieuChoisi=trajetChoisi=null;f.classList.remove('grande');
+  montrerLieux();if(vueLieux==='carte')cadreCarte(500);else cadrerChoix();
+  const cible=f.hidden?$('explorer'):(retourLieu&&f.querySelector(retourLieu))||f;
+  cible.focus({preventScroll:true});if(cible!==f)cible.scrollIntoView({block:'nearest'});
+  depuisListe=false;retourLieu=''
+}
+$('explorer').onclick=()=>{
+  if(lecture){lire(false);poseAnnee(null)}
+  listeOuverte=true;montrerLieux();$('commune').focus({preventScroll:true})
+};
 function cadrerChoix(ms){
   if(vueLieux==='carte'){
     if(trajetChoisi)cadrer(trajetChoisi.etapes.map(e=>surCarte(e.c)),ms,kRef*70);
@@ -1004,37 +1245,49 @@ function cadrerChoix(ms){
   }
   const z=zoneLibre(),pts=lieuChoisi?.points.length?[...lieuChoisi.points,ME]:P;
   const xs=pts.map(p=>cur[p.i*S]),ys=pts.map(p=>cur[p.i*S+1]),u=Math.min(...xs),v=Math.max(...xs),a=Math.min(...ys),b=Math.max(...ys);
-  const k=Math.min((z.d-60)/Math.max(v-u,300),(z.b-z.h-20)/Math.max(b-a,300));
+  const k=Math.min((z.d-z.g-40)/Math.max(v-u,300),Math.max(52,z.b-z.h-20)/Math.max(b-a,300));
   goTo({x:(u+v)/2-((z.g+z.d)/2-W/2)/k,y:(a+b)/2-((z.h+z.b)/2-H/2)/k,k},600);moved=true
 }
 function montrerLieux(){
   etiqueteLecture();
   const lieux=rubrique==='lieux',carte=lieux&&vueLieux==='carte',choix=filtre(),trajets=carte&&choix.liste.length;
-  $('geoControls').hidden=$('communes').hidden=!lieux;cc.hidden=!carte;$('temps').hidden=!trajets;$('communes').hidden=!lieux||W>760;$('filtre').hidden=!carte;$('filtre').value=choix.id;
+  $('geoControls').hidden=!lieux;cc.hidden=!carte;$('temps').hidden=!trajets;$('filtre').hidden=!carte;$('filtre').value=choix.id;
   $('v-carte').setAttribute('aria-pressed',carte);$('v-branches').setAttribute('aria-pressed',!carte);
-  const bande=$('communes'),genre=vueLieux+choix.id,defile=bande.dataset.genre===genre?bande.scrollLeft:0;bande.dataset.genre=genre;
-  bande.innerHTML=(trajets?
-    choix.liste.map((t,j,l)=>(t.genre==='contraint'&&l[j-1]?.genre!=='contraint'?'<span>Nés en Afrique ou déplacés en esclavage</span>':'')+'<button data-t="'+TRAJETS.indexOf(t)+'" aria-pressed="'+(t===trajetChoisi)+'" style="--b:'+t.col+'"><i></i>'+esc(t.nom)+'<small>'+t.quand+'</small></button>').join(''):
-    communes.map((c,i)=>'<button data-i="'+i+'" aria-pressed="'+(c===lieuChoisi)+'">'+esc(nomLieu(c))+'<small>'+c.gens.size+'</small></button>').join(''));
-  bande.scrollLeft=defile;bande.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'center'});
-  const f=$('commune'),choixFait=trajetChoisi&&carte||lieuChoisi,liste=!f.hidden&&f.dataset.vue==='liste';
-  if(liste)defileListe=f.scrollTop;
-  f.hidden=!lieux||!choixFait&&W<=760;f.dataset.vue=choixFait?'fiche':'liste';
-  if(!f.hidden){f.innerHTML=trajetChoisi&&carte?ficheTrajet(trajetChoisi):lieuChoisi?ficheLieu(lieuChoisi):ficheListe(carte?choix:FILTRES.at(-1));
-    f.scrollTop=choixFait?0:defileListe;f.style.setProperty('--b',choixFait?trajetChoisi?.col||lieuChoisi?.points[0]?.col||CREAM:CREAM)}
+  if(lieux){cv.tabIndex=carte?-1:0;cv.setAttribute('aria-hidden',String(carte))}
+  const f=$('commune'),choixFait=trajetChoisi&&carte||lieuChoisi,mobile=W<=760;
+  const liste=!f.hidden&&f.dataset.vue==='liste',meme=liste&&f.dataset.genre===vueLieux+choix.id;
+  if(meme)defileListe=f.scrollTop;
+  f.dataset.genre=vueLieux+choix.id;
+  f.hidden=!lieux||!choixFait&&mobile&&!listeOuverte;f.dataset.vue=choixFait?'fiche':'liste';
+  $('explorer').hidden=!lieux||!mobile||!f.hidden;
+  $('explorer').textContent=trajets?(choix.liste.length===1?'Explorer le parcours  ↑':'Explorer les '+choix.liste.length+' parcours  ↑'):'Choisir une commune · '+communes.length+'  ↑';
+  $('app').classList.toggle('enLecture',!!lecture);
+  if(!f.hidden){
+    const t=carte&&trajetChoisi,l=t&&filtre().liste;
+    const position=t&&l.length>1?(l.indexOf(t)+1)+' / '+l.length:'';
+    const barre=choixFait||mobile?'<div class="barre">'+(choixFait?'<button data-liste>‹ '+(t?'Parcours':'Communes')+'</button>':'<span>'+(carte?'Carte':'Par branche')+'</span>')+
+      '<span>'+position+'</span>'+(choixFait&&mobile&&H>550?'<button data-hauteur>'+(f.classList.contains('grande')?'Réduire':'Agrandir')+'</button>':'')+
+      (mobile?'<button class="x" aria-label="Fermer">×</button>':'')+'</div>':'';
+    f.innerHTML=barre+(t?ficheTrajet(t):lieuChoisi?ficheLieu(lieuChoisi):ficheListe(carte?choix:FILTRES.at(-1))+legende());
+    f.scrollTop=choixFait?0:defileListe;f.style.setProperty('--b',choixFait?t?.col||lieuChoisi?.points[0]?.col||CREAM:CREAM)
+  }
+  if(!f.hidden)f.querySelector('h2').id='titreLieu';
   rects()
 }
 const lien=(t,sous)=>'<button data-t="'+TRAJETS.indexOf(t)+'">'+esc(t.nom)+'<small>'+esc(sous)+'</small></button>';
 const route=t=>{const a=t.suite[0].c,b=t.suite.at(-1).c,n=c=>nomLieu(c)+(a.zone!==b.zone&&['Guadeloupe','Algérie'].includes(c.zone)?' ('+c.zone+')':'');return n(a)+' → '+(b===a||a.zone===b.zone&&t.suite.some(e=>e.c.zone!==a.zone)?nomLieu((t.suite.find(e=>e.c.zone!==a.zone)||t.suite[1]).c)+' → ':'')+n(b)};
+function legende(){
+  return '<div class="legende">Couleurs des branches<br>'+REG.map(r=>'<span style="--couleur:'+r.c+'">'+esc(r.n)+'</span>').join('')+'</div>'
+}
 function ficheListe(f){
-  const ligne=t=>'<button data-t="'+TRAJETS.indexOf(t)+'" style="--b:'+t.col+'"><em>'+t.quand+'</em><i></i>'+esc(t.nom)+'<small>'+esc(route(t))+'</small></button>';
-  if(f.id==='communes')return '<h2>'+communes.length+' communes</h2><p>'+f.dit+'</p>'+communes.map((c,i)=>'<button data-i="'+i+'" style="--b:'+c.points[0].col+'"><i></i>'+esc(nomLieu(c))+'<small>'+c.gens.size+(c.gens.size>1?' ancêtres':' ancêtre')+'</small></button>').join('');
+  const ligne=t=>'<button data-t="'+TRAJETS.indexOf(t)+'" style="--b:'+t.col+'"><em>'+t.quand+'</em><i></i>'+esc(t.nom)+'<small>'+esc(route(t))+(t.ok===2?'':t.ok?' · à confirmer':' · hypothèse')+'</small></button>';
+  if(f.id==='communes')return '<h2>'+communes.length+' communes</h2><p>'+(vueLieux==='branches'?'Choisissez une commune pour éclairer ses branches familiales.':f.dit)+'</p>'+communes.map((c,i)=>'<button data-i="'+i+'" style="--b:'+c.points[0].col+'"><i></i>'+esc(nomLieu(c))+'<small>'+c.gens.size+(c.gens.size>1?' ancêtres':' ancêtre')+'</small></button>').join('');
   const force=f.liste.filter(t=>t.genre==='contraint'),autres=f.liste.filter(t=>t.genre!=='contraint');
   return '<h2>'+f.titre+'</h2><p>'+f.dit+(f.liste.some(t=>!t.ok)?' Fil en pointillé : piste non prouvée.':'')+'</p>'+autres.map(ligne).join('')+(force.length?'<h3>Nés en Afrique ou déplacés en esclavage</h3><p>Leur départ n’était pas un choix.</p>'+force.map(ligne).join(''):'')
 }
 function ficheLieu(c){
   const ar=FILS.filter(f=>f.b===c),de=FILS.filter(f=>f.a===c),n=c.gens.size;
-  return '<button class="x" aria-label="Fermer">×</button><h2>'+esc(nomLieu(c))+'</h2><small>'+(n?n+(n>1?' ancêtres':' ancêtre'):'Étape d’un parcours')+(c.nom==='Afrique'?' · lieu exact inconnu':'')+'</small>'+
+  return '<h2>'+esc(nomLieu(c))+'</h2><small>'+(n?n+(n>1?' ancêtres':' ancêtre'):'Étape d’un parcours')+(c.nom==='Afrique'?' · lieu exact inconnu':'')+'</small>'+
     (ar.length?'<h3>Venus d’ailleurs</h3>'+ar.map(f=>lien(f.t,'de '+nomLieu(f.a)+(f.an?' · ici en '+f.an:''))).join(''):'')+
     (de.length?'<h3>Retrouvés ailleurs</h3>'+de.map(f=>lien(f.t,'à '+nomLieu(f.b)+(f.an?' · '+f.an:''))).join(''):'')+
     (n?'<h3>Tous les ancêtres d’ici</h3>'+[...c.gens.values()].sort((a,b)=>a.g-b.g).map(p=>'<button data-p="'+p.i+'">'+esc(p.name)+'<small>'+esc(p.yr||'')+'</small></button>').join(''):'')
@@ -1042,22 +1295,25 @@ function ficheLieu(c){
 function ficheTrajet(t){
   const histoire=DATA.recits.findIndex(r=>r[0]===t.d.id);
   const l=FILTRES.find(f=>f.liste.includes(t)).liste,i=l.indexOf(t),autre=n=>TRAJETS.indexOf(l[(i+n+l.length)%l.length]),faits=(t.d.faits||[]).filter(f=>['migration','statut_historique'].includes(f.type));
-  return '<button class="x" aria-label="Fermer">×</button><h2>'+esc(t.nom)+'</h2><small>'+(t.genre==='contraint'&&t.suite[0].c.nom==='Afrique'?'Naissance en Afrique':GENRES[t.genre])+'<br>'+(t.p?'Ancêtre direct':'Fratrie')+(t.ok===2?'':t.ok?' · à confirmer':' · hypothèse')+'</small>'+
+  return '<h2>'+esc(t.nom)+'</h2><small>'+(t.genre==='contraint'&&t.suite[0].c.nom==='Afrique'?'Naissance en Afrique':GENRES[t.genre])+'<br>'+(t.p?'Ancêtre direct':'Fratrie')+((t.p||P[t.kin.i]).g>=2?' · Branche '+esc(REG[(t.p||P[t.kin.i]).q].n):'')+(t.ok===2?'':t.ok?' · à confirmer':' · hypothèse')+'</small>'+
     '<ol>'+t.etapes.map((e,j)=>{const neuf=!j||e.c!==t.etapes[j-1].c;
-      return '<li class="'+(neuf?'neuf':'')+'">'+(neuf?'<b>'+esc(nomLieu(e.c))+(e.c.nom==='Afrique'?', lieu inconnu':'')+'</b>':'')+'<span>'+esc(e.quoi)+(e.date?' · '+esc(e.date):'')+'</span></li>'}).join('')+'</ol>'+
+      return '<li class="'+(neuf?'neuf':'')+'">'+(neuf?'<b>'+esc(nomLieu(e.c))+(e.c.nom==='Afrique'?', lieu exact inconnu':'')+'</b>':'')+'<span>'+esc(e.quoi)+(e.date?' · '+esc(e.date):'')+'</span></li>'}).join('')+'</ol>'+
     faits.map(f=>'<p>'+esc(f.texte)+(f.statut==='prouve'?'':' <em>('+(f.statut==='hypothese'?'hypothèse':'à confirmer')+')</em>')+'</p>').join('')+
     '<p class="note">'+(t.etapes.some(e=>e.c.nom==='Afrique')?'':'Environ '+kmTexte(t.km)+' entre ces lieux, à vol d’oiseau. ')+'La route suivie et la date du départ ne sont pas connues.</p>'+
     (histoire>=0?'<button class="histoire" data-h="'+histoire+'">'+esc(DATA.recits[histoire][1])+'<small>Lire cette histoire</small></button>':'')+
-    '<div class="pied"><button data-t="'+autre(-1)+'" aria-label="Parcours précédent">←</button><button data-arbre="1">Voir dans l’arbre</button><button data-t="'+autre(1)+'" aria-label="Parcours suivant">→</button></div>'
+    '<div class="pied"><button data-arbre="1">Voir dans l’arbre</button>'+(l.length>1?'<button data-t="'+autre(-1)+'" aria-label="Parcours précédent">← Précédent</button><button data-t="'+autre(1)+'" aria-label="Parcours suivant">Suivant →</button>':'')+'</div>'
 }
-$('communes').onclick=e=>{
-  const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.t){const t=TRAJETS[b.dataset.t];t===trajetChoisi?choisirLieu(null):choisirTrajet(t)}
-  else{const c=communes[b.dataset.i];choisirLieu(c===lieuChoisi?null:c)}
-};
 $('commune').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
-  if(b.className==='x')choisirLieu(null);
+  const f=$('commune');
+  if(f.dataset.vue==='liste'&&(b.dataset.i||b.dataset.t)){
+    depuisListe=true;retourLieu=b.dataset.t?'[data-t="'+b.dataset.t+'"]':'[data-i="'+b.dataset.i+'"]'
+  }
+  if(b.hasAttribute('data-hauteur')){
+    b.textContent=f.classList.toggle('grande')?'Réduire':'Agrandir';
+    if(!f.classList.contains('grande'))cadrerChoix();rects()
+  }else if(b.hasAttribute('data-liste')){depuisListe=true;fermerFiche()}
+  else if(b.className==='x'){depuisListe=false;fermerFiche()}
   else if(b.dataset.t)choisirTrajet(TRAJETS[b.dataset.t]);
   else if(b.dataset.i)choisirLieu(communes[b.dataset.i]);
   else if(b.dataset.h){const h=+b.dataset.h;rubriqueVers('histoires');modeRecit(h)}
@@ -1065,14 +1321,28 @@ $('commune').onclick=e=>{
   else if(b.dataset.p){const p=P[b.dataset.p];rubriqueVers('arbre');choose(p,true)}
 };
 $('filtre').innerHTML=FILTRES.map(f=>'<option value="'+f.id+'">'+f.nom+' · '+(f.id==='communes'?communes.length:f.liste.length)+'</option>').join('');
-$('filtre').onchange=()=>{lecture&&lire(false);poseAnnee(null);listeCarte=$('filtre').value;lieuChoisi=trajetChoisi=null;$('communes').scrollLeft=0;montrerLieux();cadreCarte(800)};
+$('filtre').onchange=()=>{lecture&&lire(false);poseAnnee(null);listeCarte=$('filtre').value;lieuChoisi=trajetChoisi=null;resetListe();montrerLieux();cadreCarte(800)};
 $('commune').onpointerover=e=>{const b=e.target.closest('[data-vue=liste] [data-t]');survolFil=b?{t:TRAJETS[b.dataset.t]}:null};
 $('commune').onpointerleave=()=>survolFil=null;
-$('v-carte').onclick=()=>{vueLieux='carte';montrerLieux();cadreCarte();cadrerChoix()};
-$('v-branches').onclick=()=>{lecture&&lire(false);vueLieux='branches';trajetChoisi=null;montrerLieux();cadrerChoix()};
+function resetListe(){
+  survolFil=null;defileListe=0;listeOuverte=depuisListe=false;retourLieu='';$('commune').classList.remove('grande');$('commune').dataset.genre=''
+}
+$('v-carte').onclick=()=>{resetListe();vueLieux='carte';montrerLieux();cadreCarte();cadrerChoix()};
+$('v-branches').onclick=()=>{lecture&&lire(false);poseAnnee(null);resetListe();vueLieux='branches';trajetChoisi=null;montrerLieux();cadrerChoix()};
+$('all').addEventListener('click',e=>{
+  if(rubrique!=='lieux')return;
+  e.stopImmediatePropagation();
+  if(lecture)lire(false);
+  poseAnnee(null);lieuChoisi=trajetChoisi=null;resetListe();montrerLieux();
+  if(vueLieux==='carte')cadreCarte(600);else cadrerChoix()
+},true);
 function rubriqueVers(r){
   if(lecture)lire(false);poseAnnee(null);
-  const avant=rubrique;rubrique=r;
+  const avant=rubrique;
+  if(avant==='histoires'&&chapitre<0)indexRecits.y=$('recit').scrollTop;
+  rubrique=r;
+  if(r!=='lieux')resetListe();
+  cv.removeAttribute('aria-hidden');
   for(const n of ['arbre','lieux','histoires'])$('e-'+n).setAttribute('aria-pressed',n===r);
   if(r==='arbre'){if(avantLieux)lieux(false)}
   else{if(!avantLieux)lieux(true);modeRecit(r==='histoires'?-1:null)}
@@ -1081,6 +1351,7 @@ function rubriqueVers(r){
     if(vueLieux==='carte'){if(avant!=='lieux'){for(const f of FILS)f.v=0;for(const c of toutes)c.v=0}cadreCarte()}
     cadrerChoix()
   }
+  if(r==='histoires'){cv.tabIndex=-1;cv.setAttribute('aria-hidden','true')}
 }
 $('e-arbre').onclick=()=>rubriqueVers('arbre');
 $('e-lieux').onclick=()=>rubriqueVers('lieux');
@@ -1344,7 +1615,9 @@ function draw(t,dt){
     }
     else if(heros){
       g.beginPath();g.arc(heros.x,heros.y,6,0,TAU);g.globalAlpha=1;g.fillStyle=heros.col;g.fill();g.lineWidth=2;g.strokeStyle=CREAM;g.stroke();
-      text(heros.name,heros.x,heros.y>H*.5?heros.y-14:heros.y+23,CREAM,1,'600 14px Figtree,system-ui')
+      const limite=W>820?$('recit').offsetLeft:W,haut=W>820?H:$('recit').offsetTop;
+      g.font='600 14px Figtree,system-ui';const demi=g.measureText(heros.name).width/2+6;
+      if(demi*2<limite&&haut>96)text(heros.name,clamp(heros.x,demi,limite-demi),clamp(heros.y>haut*.55?heros.y-14:heros.y+23,78,haut-10),CREAM,1,g.font)
     }
     return
   }
@@ -1727,7 +2000,16 @@ $('stop').onclick=()=>{
   endJourney();choose(null);moved=false;goTo(fit(view));$('tour').focus()
 };
 document.addEventListener('keydown',e=>{
-  if(avantLieux){if(e.key==='Escape')rubriqueVers('arbre');return}
+  if(avantLieux){
+    if(e.key==='Escape'){
+      if(e.target.type==='search'&&e.target.value)return;
+      if(rubrique==='histoires'&&chapitre>=0)modeRecit(-1);
+      else if(rubrique==='lieux'&&(lieuChoisi||trajetChoisi||listeOuverte))fermerFiche();
+      else if(lecture){lire(false);poseAnnee(null)}
+      else{rubriqueVers('arbre');$('e-arbre').focus()}
+    }
+    return
+  }
   if(e.key==='Escape'){
     if(tour)$('stop').click();
     else if(sel){choose(null);cv.focus()}
