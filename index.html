@@ -1608,7 +1608,7 @@ function cadrerChoix(ms){
   const z=zoneLibre(),pts=lieuChoisi?.points.length?[...lieuChoisi.points,ME]:P;
   const xs=pts.map(p=>cur[p.i*S]),ys=pts.map(p=>cur[p.i*S+1]),u=Math.min(...xs),v=Math.max(...xs),a=Math.min(...ys),b=Math.max(...ys);
   const k=Math.min((z.d-z.g-40)/Math.max(v-u,300),Math.max(52,z.b-z.h-20)/Math.max(b-a,300));
-  goTo({x:(u+v)/2-((z.g+z.d)/2-W/2)/k,y:(a+b)/2-((z.h+z.b-margeLots)/2-H/2)/k,k},600);moved=true
+  goTo({x:(u+v)/2-((z.g+z.d)/2-W/2)/k,y:(a+b)/2-((z.h+z.b)/2-H/2)/k,k},600);moved=true
 }
 function montrerLieux(){
   if(W>760||rubrique!=='lieux'||vueLieux!=='carte')groupeCarte=null;
