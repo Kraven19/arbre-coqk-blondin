@@ -37,6 +37,7 @@ nav button[aria-pressed=true]{background:var(--ink);color:var(--deep)}
 #lq{width:100%;height:44px;flex:none;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 14px}
 #lq::placeholder{color:var(--soft)}
 #ll{overflow:auto;margin-top:6px}
+#cadrerAlgerie{flex:none;min-height:42px;margin-bottom:8px;color:#ffda93;border:1px solid var(--line);border-radius:10px}
 #ll button{display:block;width:100%;text-align:left;padding:6px 12px;line-height:1.25}
 #ll small{display:block}
 :root{--bottom:calc(env(safe-area-inset-bottom,0px) + 12px);--serif:"Young Serif",Georgia,serif}
@@ -2271,6 +2272,8 @@ function draw(t,dt){
     return
   }
   dessinerPistes(sel);
+  const prioriteAlgerie=compact()&&cam.k>=.15&&pointsPistes.some(z=>z.a.recherche);
+  if(prioriteAlgerie)nomsPistes(true);
   /* noms : le contenu change avec la distance, et rien ne se chevauche */
   const far=clamp((2.3-rz)/.8)*clamp((grow-MAXG+4)/3);
   const branchFont='400 '+(W<380?20:25)+'px "Young Serif",Georgia,serif';
@@ -2332,7 +2335,7 @@ function draw(t,dt){
       targets.push({bulle:b,x,y:y-5,w,h:19})
     }
   }
-  nomsPistes();
+  if(!prioriteAlgerie||pointsPistes.some(z=>!z.a.recherche))nomsPistes(false,prioriteAlgerie);
 
   /* mini-carte */
   if(mm.offsetParent&&morph==1){const[a,b,c,d]=L[view].box,s=Math.min(138/(c-a),92/(d-b)),ox=75-(a+c)/2*s,oy=52-(b+d)/2*s;mm.s=[s,ox,oy];mg.setTransform(dpr,0,0,dpr,0,0);mg.clearRect(0,0,150,104);
@@ -2755,11 +2758,11 @@ function dessinerPistes(act){
   }
   g.restore()
 }
-function nomsPistes(){
+function nomsPistes(algerie=false,dejaPlaces=false){
   if(!pointsPistes.length)return;
   const font='500 14px Figtree,sans-serif',rz=cam.k/kfit;
   g.save();g.font=font;
-  const limite=rz<1.35?(compact()?2:7):rz<2.2?14:60;
+  const limite=algerie?recherchesParente.length:rz<1.35?(compact()?2:7):rz<2.2?14:60;
   const ecrits=[],obstacles=[];
   for(const p of [...P,...bourgeons]){
     const d=p.r||clamp(12*cam.k,2,13);
@@ -2767,16 +2770,25 @@ function nomsPistes(){
   }
   if(view!==5)for(const tr of [...L[view].traces,...L[view].raccords])reserverTrace(tr,obstacles);
   const priorite=z=>z.a.recherche?2:+autresParents.has(z.groupe[0].titre);
-  const ordre=pointsPistes.slice().sort((a,b)=>priorite(b)-priorite(a)||Math.hypot(b.x-W/2,b.y-H/2)-Math.hypot(a.x-W/2,a.y-H/2));
+  const ordre=pointsPistes.filter(z=>algerie?z.a.recherche:!dejaPlaces||!z.a.recherche);
+  ordre.sort((a,b)=>algerie?a.y-b.y:priorite(b)-priorite(a)||Math.hypot(b.x-W/2,b.y-H/2)-Math.hypot(a.x-W/2,a.y-H/2));
   for(const z of ordre){
     if(ecrits.length>=limite)break;
     const {x,y,groupe,a,r}=z;
-    if(rz<1.35&&ecrits.some(o=>Math.hypot(o.x-x,o.y-y)<(compact()?80:125)))continue;
-    const note=a.recherche?'Parenté à vérifier':groupe[0].titre==='Raymond ou Tors'?'si Félicité Tors':'';
+    if(!algerie&&rz<1.35&&ecrits.some(o=>Math.hypot(o.x-x,o.y-y)<(compact()?80:125)))continue;
+    const note=algerie?'':a.recherche?'Parenté à vérifier':groupe[0].titre==='Raymond ou Tors'?'si Félicité Tors':'';
     g.font=font;
     const w=Math.max(g.measureText(a.nom).width,g.measureText(note).width)+8,h=note?36:20;
     const dx=(x<a.p.x?-1:1)*(r+w/2+4),dy=(y<a.p.y?-1:1)*(r+h/2+4);
-    for(const [u,m] of [[x,y+dy],[x+dx,y],[x,y-dy],[x-dx,y],[x+dx,y+dy],[x+dx,y-dy],[x-dx,y+dy],[x-dx,y-dy]]){
+    const places=[[x,y+dy],[x+dx,y],[x,y-dy],[x-dx,y],[x+dx,y+dy],[x+dx,y-dy],[x-dx,y+dy],[x-dx,y-dy]];
+    if(algerie){
+      // Garder le nom contre le point en faisant glisser le texte le long de son bord.
+      for(const d of [0,6,12,18,24,30]){
+        for(const s of [-1,1])for(let i=0;i<=w/2;i+=5)
+          for(const sens of [-1,1])places.push([x+sens*i,y+s*(Math.abs(dy)+d)]);
+      }
+    }
+    for(const [u,m] of places){
       const l=u-w/2,t=m-h/2;
       if(l<0||l+w>W||t<0||t+h>H)continue;
       if(obstacles.some(([a,b,c,d])=>l<a+c&&l+w>a&&t<b+d&&t+h>b)||!free(l,t,w,h))continue;
@@ -3108,6 +3120,19 @@ function ouvrirPistes(groupes){
 boutonListe.onclick=()=>ouvrirPistes(pistes);
 $('pistesAlgerie').textContent='Algérie · '+recherchesParente.length+' pistes';
 $('pistesAlgerie').onclick=()=>ouvrirPistes(recherchesParente.map(a=>a.d));
+const cadrerAlgerie=document.createElement('button');
+cadrerAlgerie.id='cadrerAlgerie';cadrerAlgerie.textContent='Voir les '+recherchesParente.length+' pistes dans l’arbre';
+$('lq').before(cadrerAlgerie);
+cadrerAlgerie.onclick=()=>{
+  openLines(false);
+  if(view!==0)show(0);
+  const points=extensions(0).filter(a=>a.recherche).map(a=>a.pos);
+  const ys=points.map(p=>p[1]),xs=points.map(p=>p[0]);
+  const haut=$('modes').getBoundingClientRect().bottom+(H<620?15:32),bas=$('tools').getBoundingClientRect().top-(H<620?67:38);
+  const k=Math.min(.56,(bas-haut)/(Math.max(...ys)-Math.min(...ys)),(W-140)/(Math.max(...xs)-Math.min(...xs)));
+  moved=true;
+  goTo({x:(Math.min(...xs)+Math.max(...xs))/2-14/k,y:(Math.min(...ys)+Math.max(...ys))/2+(H-haut-bas)/(2*k),k},850)
+};
 $('montrerPistes').onclick=()=>{
   openLines(false);
   pistesVisibles=!pistesVisibles;
@@ -3150,6 +3175,7 @@ const openLines=(o,mode=liste)=>{
   $('tour').setAttribute('aria-expanded',o&&mode==='lignees');
   $('fratries').setAttribute('aria-expanded',o&&mode==='fratries');
   if(o){
+    cadrerAlgerie.hidden=mode!=='pistes'||!recherchesParente.length||choixPistes===pistes;
     $('lines-title').textContent=mode==='pistes'?choixPistes.length+' pistes à vérifier':mode==='fratries'?'Frères et sœurs':'Quel nom remonter ?';
     $('lq').placeholder=mode==='pistes'?'Filtrer les pistes':'Filtrer les noms';
     $('lq').setAttribute('aria-label',mode==='pistes'?'Filtrer les pistes':mode==='fratries'?'Filtrer les fratries':'Filtrer les noms de famille');
