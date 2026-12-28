@@ -2159,6 +2159,118 @@ function frame(t){if(!W||!H||!L[view]){last=t;requestAnimationFrame(frame);retur
   else if(Math.abs(vel[0])+Math.abs(vel[1])>.05&&!ptr.size){pan(vel[0],vel[1]);vel[0]*=.95;vel[1]*=.95}
   if(cc.hidden)draw(t,dt);else dessineCarte();requestAnimationFrame(frame)}
 
+/* Un ancêtre commun à deux branches n'est dessiné qu'une fois. L'autre branche se termine par une brindille
+   et deux anneaux : un toucher mène à la personne. Le lien entier n'apparaît que pour la lignée choisie. */
+const renvois=[];
+for(const {parent,enfant} of liensSecondaires){
+  const r=renvois.find(r=>r.e===enfant);
+  r?r.parents.push(parent):renvois.push({e:enfant,parents:[parent]})
+}
+const communs=new Set(liensSecondaires.map(l=>l.parent));
+function versRenvoi(r,v){
+  const A=L[v],e=r.e,i=e.i*S,c=(e.ch||e).i*S,x=A[i],y=A[i+1];
+  let a=v===2||v===3?Math.PI:v===1||v===4?Math.atan2(y-A[c+1],x-A[c]):Math.atan2(y,x);
+  const parent=e.fa||e.mo;
+  if(parent&&v!==5){
+    const b=Math.atan2(A[parent.i*S+1]-y,A[parent.i*S]-x),ecart=Math.atan2(Math.sin(b-a),Math.cos(b-a));
+    a=b+(ecart>0?-1:1)*.85
+  }
+  return [Math.cos(a),Math.sin(a)]
+}
+function dessineRenvois(act,on){
+  const k=cam.k,verre=wt[5];
+  for(const r of renvois){
+    const gr=clamp(grow-r.e.g),i=r.e.i*S;r.vu=false;if(!gr)continue;
+    let dx=0,dy=0;for(let v=0;v<V;v++)if(wt[v]){const d=versRenvoi(r,v);dx+=wt[v]*d[0];dy+=wt[v]*d[1]}
+    const n=Math.hypot(dx,dy)||1;dx/=n;dy/=n;
+    const long=gr*mix(clamp(78*k,7,52),RING*.5*k+3,verre),x=cur[i]+dx*long/k,y=cur[i+1]+dy*long/k;
+    T(cur[i],cur[i+1]);const u=pt[0],w=pt[1];T(x,y);const X1=pt[0],Y1=pt[1];
+    if(X1<-60||X1>W+60||Y1<-60||Y1>H+60)continue;
+    const choisi=r.parents.some(p=>on.has(p)),clair=!act||choisi||act===r.e,q=Math.max(clamp(8*k,1.9,7),Math.min(4.6,k/kfit*.9));
+    r.x=X1;r.y=Y1;r.r=q;r.haut=dy<0;r.vu=clair;if(k/kfit>2)boxes.push([X1-q-4,Y1-q-4,q*2+8,q*2+8]);
+    if(sel&&choisi)for(const p of r.parents)if(on.has(p)){
+      T(cur[p.i*S],cur[p.i*S+1]);const a=pt[0],b=pt[1],d=Math.hypot(a-X1,b-Y1)*.28;
+      g.strokeStyle=CREAM;g.globalAlpha=.55*gr;g.lineWidth=1.4;g.beginPath();g.moveTo(X1,Y1);
+      g.bezierCurveTo(X1+dx*d,Y1+dy*d,mix(X1,a,.75)+dx*d*.6,mix(Y1,b,.75)+dy*d*.6,a,b);g.stroke()
+    }
+    g.globalAlpha=gr*(clair?.9:.16);
+    if(verre<.5){
+      g.strokeStyle=r.e.col;g.lineWidth=clamp(cur[i+8]*k,.8,3);g.beginPath();g.moveTo(u,w);
+      g.lineTo(X1-dx*q,Y1-dy*q);g.stroke()
+    }
+    g.lineWidth=clamp(q*.32,.9,2);g.strokeStyle=CREAM;
+    const nx=-dy*q*.62,ny=dx*q*.62,bague=(a,b)=>{g.beginPath();g.arc(a,b,q,0,TAU);g.fillStyle='#0d2b24';g.fill()};
+    if(r.parents.length>1){
+      bague(X1+nx,Y1+ny);bague(X1-nx,Y1-ny);
+      for(const s of [1,-1]){g.beginPath();g.arc(X1+nx*s,Y1+ny*s,q,0,TAU);g.stroke()}
+    }else{bague(X1,Y1);g.stroke();g.beginPath();g.arc(X1,Y1,q*.3,0,TAU);g.fillStyle=CREAM;g.fill()}
+  }
+  g.globalAlpha=1
+}
+function nommeRenvois(act,on,rz){
+  if(rz<3||tour)return;
+  for(const r of renvois){
+    if(!r.vu||r.x<0||r.x>W||r.y<0||r.y>H)continue;
+    const noms=r.parents.map(p=>p.name),l=rz<7&&noms.length>1?[noms[0],'et '+noms[1]]:[noms.join(' et ')];
+    l.push('dans une autre branche ↗');
+    g.font='500 13px Figtree,system-ui';const w=Math.max(...l.map(t=>g.measureText(t).width))+10,h=l.length*16+3;
+    const dessus=[r.x,r.y-r.r-h-6],dessous=[r.x,r.y+r.r+6];
+    for(const [x,y] of [...(r.haut?[dessus,dessous]:[dessous,dessus]),[r.x+w/2+r.r+8,r.y-h/2],[r.x-w/2-r.r-8,r.y-h/2]]){
+      if(x-w/2<4||x+w/2>W-4||!free(x-w/2,y,w,h))continue;
+      l.forEach((t,j)=>text(t,x,y+12+j*16,j===l.length-1?'#b4c9bb':CREAM,.95,(j===l.length-1?'400 12px':'500 13px')+' Figtree,system-ui'));
+      targets.push({renvoi:r,x,y:y+h/2,w,h});break
+    }
+  }
+}
+const viserRenvoi=(x,y)=>{
+  if(avantLieux||tour)return null;
+  let b=null,m=12;
+  for(const r of renvois){const d=r.vu?Math.hypot(r.x-x,r.y-y):99;if(d<m){m=d;b=r}}
+  if(!b||(view===5?cam.k/kfit<1.8:P.some(p=>Math.hypot(x-p.x,y-p.y)<m)))return null;
+  return {renvoi:b}
+};
+
+/* Lieux posés sur l'arbre : une lueur suit les branches où les générations restent dans la même commune. */
+const communeDuPoint=new Map();for(const c of communes)for(const p of c.points)communeDuPoint.set(p,c);
+const foyers=[];
+{const vus=new Map();
+ for(const p of P){
+  const c=communeDuPoint.get(p);if(!c)continue;
+  const d=p.ch&&communeDuPoint.get(p.ch)===c?vus.get(p.ch):null;
+  if(d){d.gens.push(p);vus.set(p,d)}else{const f={c,gens:[p]};foyers.push(f);vus.set(p,f)}
+ }
+ foyers.sort((a,b)=>b.gens.length-a.gens.length)}
+function dessineHalos(){
+  const k=cam.k,large=clamp(96*k,9,54);
+  for(const f of foyers){
+    if(lieuChoisi&&f.c!==lieuChoisi)continue;
+    g.beginPath();
+    for(const p of f.gens){
+      const o=p.i*S;T(cur[o],cur[o+1]);g.moveTo(pt[0],pt[1]);g.lineTo(pt[0]+.01,pt[1]);
+      if(p!==f.gens[0]){g.moveTo(pt[0],pt[1]);for(let j=9;j>=0;j--){at(p.i,j/9);g.lineTo(pt[0],pt[1])}}
+    }
+    g.strokeStyle=f.gens[0].col;g.lineWidth=large;g.globalAlpha=lieuChoisi?.3:.28;g.stroke()
+  }
+  g.globalAlpha=1
+}
+function nommeLieux(){
+  const z=zoneLibre(),rz=cam.k/kfit,faits=new Set(),petit=W<=760;
+  g.font='600 '+(petit?13:14)+'px Figtree,system-ui';
+  boxes.push([ME.x-14,ME.y-14,28,28]);
+  let n=0;
+  for(const f of foyers){
+    if(lieuChoisi&&f.c!==lieuChoisi||rz<2.4&&faits.has(f.c)||n>=(petit?16:40))continue;
+    const pts=f.gens.filter(p=>p.x>z.g&&p.x<z.d&&p.y>z.h&&p.y<z.b);if(!pts.length)continue;
+    const nom=nomLieu(f.c),w=g.measureText(nom).width+10;
+    let mx=0,my=0;for(const p of pts){mx+=p.x/pts.length;my+=p.y/pts.length}
+    const ordre=[...pts].sort((a,b)=>Math.hypot(a.x-mx,a.y-my)-Math.hypot(b.x-mx,b.y-my)).slice(0,6);
+    for(const [x0,y0] of [[mx,my],...ordre.flatMap(p=>[[p.x,p.y+18],[p.x,p.y-14]])]){
+      const x=clamp(x0,z.g+w/2,z.d-w/2),y=clamp(y0,z.h+14,z.b-6);
+      if(Math.abs(x-x0)>w/2||!free(x-w/2,y-13,w,19))continue;
+      text(nom,x,y+1,CREAM,1,g.font);targets.push({commune:f.c,x,y:y-4,w:w+4,h:petit?30:22});faits.add(f.c);n++;break
+    }
+  }
+}
 function draw(t,dt){
   if(avantLieux&&!$('recit').hidden)cadrerRecit();
   g.setTransform(dpr,0,0,dpr,0,0);g.globalAlpha=1;g.fillStyle='#0d2b24';g.fillRect(0,0,W,H);boxes=[...ui];targets=[];
@@ -2208,32 +2320,8 @@ function draw(t,dt){
     if(reflet&&z){
       g.globalAlpha=.27;g.strokeStyle=reflet;g.lineWidth=clamp(g.lineWidth*.23,1,2.4);g.stroke()
     }}
-  // Raccord discret, sous les points. Les deux parents empruntent un même tronc.
-  for(const [numero,{parent:p,enfant:e}] of liensSecondaires.entries()){
-    const gr=clamp(grow-Math.max(p.g,e.g)+1);if(!gr)continue;
-    const i=p.i*S,j=e.i*S,hi=on.has(p)||act===e;
-    T(cur[j],cur[j+1]);const x=pt[0],y=pt[1];
-    T(cur[i],cur[i+1]);const u=pt[0],v=pt[1];
-    const autres=liensSecondaires.filter(l=>l.enfant===e);
-    let a=0,b=0;
-    for(const l of autres){const o=l.parent.i*S;T(cur[o],cur[o+1]);a+=pt[0];b+=pt[1]}
-    a/=autres.length;b/=autres.length;
-    const m=mix(x,a,.86),n=mix(y,b,.86);
-    g.strokeStyle=glass>.5?CREAM:e.col;g.globalAlpha=gr*(hi?.94:act?.1:.46);
-    g.lineWidth=hi?2.6:clamp(k*3,.85,2);
-    g.beginPath();
-    const chemin=morph===1&&L[view].raccords?.[numero];
-    if(chemin){
-      for(let j=0;j<chemin.length;j+=2){T(chemin[j],chemin[j+1]);if(j)g.lineTo(pt[0],pt[1]);else g.moveTo(pt[0],pt[1])}
-      g.stroke();continue
-    }
-    if(autres[0].parent===p){
-      g.moveTo(x,y);
-      if(wt[3]===1)g.lineTo(m,y),g.lineTo(m,n);
-      else g.bezierCurveTo(x+(m-x)*.35+(n-y)*.09,y+(n-y)*.35-(m-x)*.09,m,n,m,n)
-    }else g.moveTo(m,n);
-    g.lineTo(u,v);g.stroke()
-  }
+  dessineRenvois(act,on);
+  if(rubrique==='lieux'&&vueLieux==='branches')dessineHalos();
   /* lumières qui descendent vers vous */
   if(!avantLieux)dessineBilles(dt,act,on,rz);
   dessineFratries(dt,act,on);
@@ -2254,10 +2342,12 @@ function draw(t,dt){
       g.beginPath();g.arc(x,y,r*.54,0,TAU);g.stroke()
     }
     if(me&&!still){const q=t/2200%1;g.globalAlpha=(1-q)*.6;g.lineWidth=1.5;g.strokeStyle=CREAM;g.beginPath();g.arc(x,y,r+q*26,0,TAU);g.stroke()}
+    if(communs.has(p)&&glass<.5&&!avantLieux){g.globalAlpha=al*.85;g.lineWidth=clamp(r*.2,.7,1.6);g.strokeStyle=CREAM;g.beginPath();g.arc(x,y,r+clamp(5*k,1.6,5),0,TAU);g.stroke()}
     if(choisi){g.globalAlpha=1;g.lineWidth=2.5;g.strokeStyle='#fff';g.beginPath();g.arc(x,y,r+6,0,TAU);g.stroke()}}
   if(avantLieux){
     if($('recit').hidden){
-      for(const p of lieuChoisi?lieuChoisi.points:communes.flatMap(c=>c.points)){
+      if(rubrique==='lieux'&&vueLieux==='branches')nommeLieux();
+      else for(const p of lieuChoisi?lieuChoisi.points:communes.flatMap(c=>c.points)){
         g.globalAlpha=1;g.beginPath();g.arc(p.x,p.y,lieuChoisi?6:3,0,TAU);
         if(lieuChoisi){g.fillStyle=p.col;g.fill();g.lineWidth=2;g.strokeStyle=CREAM}else{g.lineWidth=1;g.strokeStyle=p.col}
         g.stroke()
@@ -2335,6 +2425,7 @@ function draw(t,dt){
       targets.push({bulle:b,x,y:y-5,w,h:19})
     }
   }
+  nommeRenvois(act,on,rz);
   if(!prioriteAlgerie||pointsPistes.some(z=>!z.a.recherche))nomsPistes(false,prioriteAlgerie);
 
   /* mini-carte */
@@ -2923,6 +3014,7 @@ function portrait(p,proche){
     (p.sibs.length?'<h4>Frères et sœurs</h4>'+p.sibs.map(o=>
       '<button data-i="'+p.i+'" data-kin="'+esc(o.id)+'">'+esc(nomProche(o))+'</button>').join(''):'')+
     (!ancetreParId.has(p.d.pere)&&!ancetreParId.has(p.d.mere)?'<p>Parents inconnus, piste à creuser.</p>':'')+
+    (communs.has(p)?'<p>Deux branches se rejoignent ici : '+esc(p.fn)+' est ancêtre de '+esc(WHO)+' par '+p.enfants.map(e=>esc(e.name)).join(' et par ')+'.</p>':'')+
     p.enfants.map(e=>family(e,'Enfant')).join('')+family(ancetreParId.get(d.pere),'Père')+family(ancetreParId.get(d.mere),'Mère')+
     sourcesPour(d)+relevesPour(d)+'</div>'
 }
@@ -2965,9 +3057,14 @@ const hit=(x,y)=>{
     if(b)return {bulle:b}
   }
   const piste=viserPointPiste(x,y);if(piste)return piste;
+  const renvoi=viserRenvoi(x,y);if(renvoi)return renvoi;
   const label=targets.find(a=>Math.abs(a.x-x)<=a.w/2&&Math.abs(a.y-y)<=a.h/2);
   if(label)return label.person||label;
-  if(avantLieux)return null;
+  if(avantLieux){
+    if(rubrique!=='lieux'||vueLieux!=='branches')return null;
+    let c=null,m=15;for(const [p,l] of communeDuPoint){const d=Math.hypot(p.x-x,p.y-y);if(d<m){m=d;c=l}}
+    return c&&{commune:c}
+  }
   let bulle=null,distMin=Infinity;
   for(const b of bourgeons){
     const d=Math.hypot(x-b.x,y-b.y);
@@ -2993,6 +3090,8 @@ const up=e=>{
       if(pressed.groupe.length===1)voirPiste({dataset:{piste:pistes.indexOf(pressed.groupe[0])}});
       else ouvrirPistes(pressed.groupe)
     }
+    else if(pressed?.commune)choisirLieu(pressed.commune);
+    else if(pressed?.renvoi)choose(pressed.renvoi.parents[0],true);
     else if(pressed?.lieu)zoomPoints(pressed.lieu.points,90);
     else if(pressed?.branch!=null)zoomPoints(P.filter(p=>p.g>=2&&p.q==pressed.branch),compact()?175:90);
     else if(pressed?.bulle?.o.dossier)voirPiste({dataset:{piste:pistes.indexOf(pressed.bulle.o.dossier)}});
