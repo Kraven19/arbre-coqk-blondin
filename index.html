@@ -2426,7 +2426,7 @@ function draw(t,dt){
   const branchFont='400 '+(W<380?20:25)+'px "Young Serif",Georgia,serif';
   if(far>0&&!sel&&!tour)REG.forEach((r,q)=>{let x=0,y=0,n=0,all=0,b0=9e3;r.top??=Math.max(...P.filter(p=>p.q==q).map(p=>p.g));for(const p of P)if(p.g>1&&p.q==q){all++;if(p.b)b0=Math.min(b0,p.b);if(p.g>r.top*.45){x+=cur[p.i*S];y+=cur[p.i*S+1];n++}}
     T(x/n,y/n);x=pt[0];y=pt[1];r.lab=[x,y,all,b0];g.font=branchFont;
-    const w=Math.max(W<380?95:150,g.measureText(r.n).width)+16;
+    const w=Math.max(W<380?95:150,g.measureText(r.n).width,pistesVisibles?sousTitreBranche(q,all,b0).length*6.6:0)+16;
     x=clamp(x,w/2+3,W-w/2-3);
     for(let t=0;t<6;t++)for(const o of REG.slice(0,q)){const ox=(w+o.lw)/2-Math.abs(x-o.lab[0]),oy=54-Math.abs(y-o.lab[1]);if(ox>0&&oy>0){const shifted=x+ox*(x<o.lab[0]?-1:1);if(ox<oy*1.5&&shifted>w/2&&shifted<W-w/2)x=shifted;else y+=oy*(y<o.lab[1]?-1:1)}}
     x=clamp(x,w/2+3,W-w/2-3);
@@ -2482,11 +2482,10 @@ function draw(t,dt){
   for(const p of P){const ok=montre.has(p);
     p.la=(still||protection)?+ok:clamp(p.la+(ok?dt:-dt)/160);
     if(p.la>0&&p.ln){const a=p.la*(act&&!on.has(p)?.3:1),y=protection?p.y+p.nomDY:ly(p);p.ln.forEach((l,i)=>text(l,p.x+(protection?p.nomDX:0),y+12+i*LH,i&&glass<.5?'#b4c9bb':CREAM,a,(i?'400 13px':'500 14px')+' Figtree,sans-serif'))}}
-  if(far>0&&!sel&&!tour)REG.forEach(r=>{
+  if(far>0&&!sel&&!tour)REG.forEach((r,q)=>{
     const[x,y,n,b]=r.lab;
-    const detail=W>=380&&n>10&&b<9e3?' depuis '+b:'';
     text(r.n,x,y,glass>.5?CREAM:r.c,far,branchFont);
-    text(n+' ancêtres'+detail,x,y+19,CREAM,far,'500 13px Figtree,sans-serif')
+    text(sousTitreBranche(q,n,b),x,y+19,CREAM,far,'500 13px Figtree,sans-serif')
   });
   for(const b of bourgeons){
     if((!b.o.dossier&&b.o!==survol&&rz<3)||b.x<0||b.x>W||b.y<0||b.y>H)continue;
@@ -2727,6 +2726,19 @@ for(const d of pistes){
     if([p.fa,p.mo].some(parent=>parent&&norm(parent.name)===norm(o.nom)))continue;
     proposer(p,o.nom,d)
   }
+}
+/* Demande de Thomas : le total d'une branche évolue avec le bouton des pistes.
+   Une même personne proposée deux fois compte une fois. Une recherche de parenté sans
+   filiation proposée reste à part : ce n'est pas un ancêtre possible. */
+const pistesBranche=REG.map((_,q)=>{
+  const dans=propositions.filter(a=>a.p.q===q);
+  return{ancetres:new Set(dans.filter(a=>!a.recherche).map(a=>norm(a.nom))).size,recherches:dans.filter(a=>a.recherche).length}
+});
+function sousTitreBranche(q,n,b){
+  const {ancetres,recherches}=pistesBranche[q],mot=k=>k+(k>1?' pistes':' piste');
+  if(pistesVisibles&&ancetres)return n+ancetres+' ancêtres, dont '+mot(ancetres);
+  if(pistesVisibles&&recherches)return n+' ancêtres + '+mot(recherches);
+  return n+' ancêtres'+(W>=380&&n>10&&b<9e3?' depuis '+b:'')
 }
 /* Le plan temporaire inclut les pistes dans le calcul des emplacements.
    Seuls les nœuds de dessin sont ajoutés. P, les parents et les compteurs restent intacts. */
