@@ -3099,7 +3099,14 @@ function lienFamille(p,d,label){
   const direct=ancetreParId.get(d.id);
   return '<button data-i="'+(direct||p).i+'"'+(direct?'':' data-kin="'+esc(d.id)+'"')+'>'+label+' · '+esc(nomAffiche(d))+'</button>'
 }
-const autresEnfants=(p,d)=>DATA.personnes.filter(o=>(o.pere===d.id||o.mere===d.id)&&!p.enfants.some(e=>e.id===o.id&&p.d===d)).map(o=>lienFamille(p,o,'Enfant')).join('');
+function enfantsFiche(p,d){
+  const enfants=DATA.personnes.filter(o=>o.pere===d.id||o.mere===d.id);
+  const ordonnes=enfants.length>1&&enfants.every(o=>o.rang_fratrie);
+  if(ordonnes)enfants.sort((a,b)=>a.rang_fratrie-b.rang_fratrie);
+  return (ordonnes?'<h4>Enfants par ordre de naissance</h4>':'')+
+    enfants.map(o=>lienFamille(p,o,ordonnes?o.rang_fratrie:'Enfant')).join('')
+}
+const rangFamille=d=>d.rang_fratrie?'<p>Rang dans la fratrie · '+d.rang_fratrie+' <small>(témoignage familial)</small></p>':'';
 function portraitProche(p,o){
   const nom=nomProche(o);
   return '<header><button id="x" aria-label="Fermer le portrait">×</button><div class="kicker">'+
@@ -3107,7 +3114,7 @@ function portraitProche(p,o){
     '</h2></header><div class="body" tabindex="0">'+(o.vivant?'<p>Dates et lieux masqués</p>':
       parcoursPortrait(o)+pistesPour(o.id)+'<p>'+status(o.statut,o.confirme_famille)+'</p>'+liensIncertain(o)+events(o)+(o.faits||[]).map(f=>story(f)).join('')+
       (o.note?'<p>'+esc(o.note)+'</p>':'')+fichesGeneanet(o)+sourcesPour(o)+relevesPour(o))+
-    boutonDepart(o)+parentsConnus(o).map(d=>lienFamille(p,d,d.id===o.pere?'Père':'Mère')).join('')+autresEnfants(p,o)+
+    boutonDepart(o)+rangFamille(o)+parentsConnus(o).map(d=>lienFamille(p,d,d.id===o.pere?'Père':'Mère')).join('')+enfantsFiche(p,o)+
     '<button data-i="'+p.i+'">Revenir à '+esc(p.fn)+'</button></div>'
 }
 function portrait(p,proche){
@@ -3140,8 +3147,8 @@ function portrait(p,proche){
         '<p><a target="_blank" rel="noopener noreferrer" href="'+esc(url.startsWith('https://')?url:'https://www.geneanet.org/registres/view/'+url)+'">'+esc(nom)+' ↗</a></p>').join('')+'</details>'
     ).join('')+
     '<h3>Sa famille</h3>'+
-    family(ancetreParId.get(d.pere),'Père')+family(ancetreParId.get(d.mere),'Mère')+p.enfants.map(e=>family(e,'Enfant')).join('')+
-    autresEnfants(p,d)+(p.sibs.length?'<h4>Frères et sœurs</h4>'+p.sibs.map(o=>
+    rangFamille(d)+family(ancetreParId.get(d.pere),'Père')+family(ancetreParId.get(d.mere),'Mère')+enfantsFiche(p,d)+
+    (p.sibs.length?'<h4>Frères et sœurs</h4>'+p.sibs.map(o=>
       '<button data-i="'+p.i+'" data-kin="'+esc(o.id)+'">'+esc(nomProche(o))+'</button>').join(''):'')+
     (!ancetreParId.has(p.d.pere)&&!ancetreParId.has(p.d.mere)?'<p>Parents encore inconnus.</p>':'')+
     (communs.has(p)?'<p>Deux branches se rejoignent ici : '+esc(p.fn)+' est ancêtre de '+esc(WHO)+' par '+p.enfants.map(e=>esc(e.name)).join(' et par ')+'.</p>':'')+
