@@ -3129,8 +3129,9 @@ function lienFamille(p,d,label){
   return '<button data-i="'+(direct||p).i+'"'+(direct?'':' data-kin="'+esc(d.id)+'"')+'>'+label+' · '+esc(nomAffiche(d))+'</button>'
 }
 function conjointsFiche(p,d){
-  if(!d.vivant)return '';
-  return (d.mariages||[]).map(m=>B.get(m.avec)).filter(Boolean)
+  // Une union familiale sans date ni lieu ne crée pas d’événement dans la fiche.
+  return (d.mariages||[]).filter(m=>d.vivant||(d.confirme_famille&&!m.date&&!m.lieu))
+    .map(m=>B.get(m.avec)).filter(Boolean)
     .map(o=>lienFamille(p,o,'Conjoint(e)')).join('')
 }
 function enfantsFiche(p,d){
