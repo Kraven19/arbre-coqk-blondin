@@ -114,6 +114,19 @@ nav button{padding:0 6px;font-size:12px}
 #lines{top:54px;bottom:calc(var(--bottom) + 60px);max-height:none}
 #journey{width:54%;right:10px;left:auto;transform:none}
 }
+#depart{color:#ffe1a6;border:1px solid #ffda9366;margin-left:4px}
+.geo #depart{display:none}
+@media(max-width:390px),(max-height:540px){#modes:not(.geo #modes) button{padding:0 6px;font-size:12px}}
+#choixDepart{width:min(450px,94vw);max-height:90dvh;background:var(--deep);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:20px}
+#choixDepart::backdrop{background:#031711aa}
+#choixDepart h2{font:22px var(--serif);margin:6px 0 14px}
+#choixDepart p,#choixDepart small{color:var(--soft);line-height:1.4}
+#fermerDepart{float:right}
+#nomDepart,#retourDepart,#resultatsDepart button{width:100%;text-align:left;padding:10px;border:1px solid var(--line);border-radius:9px;margin:3px 0}
+#nomDepart{background:var(--bg);color:var(--ink);font-size:16px}
+#retourDepart{color:#ffe1a6}
+#resultatsDepart{max-height:40dvh;overflow:auto}
+#resultatsDepart small{display:block}
 </style>
 <style>
 #modes,#geoControls,#repere{position:absolute;z-index:3}
@@ -492,7 +505,18 @@ nav button{padding:0 6px;font-size:12px}
 <button id="e-arbre" aria-pressed="true">Arbre</button>
 <button id="e-lieux" aria-pressed="false">Lieux</button>
 <button id="e-histoires" aria-pressed="false">Histoires</button>
+<button id="depart" aria-haspopup="dialog">Ma branche</button>
 </div>
+<dialog id="choixDepart" aria-labelledby="titreDepart">
+<button id="fermerDepart" aria-label="Fermer">×</button>
+<h2 id="titreDepart">D’où partir ?</h2>
+<strong id="departActuel"></strong>
+<p>Recherchez votre nom. Si votre fiche manque, choisissez un parent ou un grand-parent pour voir ses ancêtres.</p>
+<input id="nomDepart" type="search" aria-label="Chercher un point de départ" placeholder="Prénom ou nom" autocomplete="off" autofocus>
+<button id="retourDepart" hidden></button>
+<div id="resultatsDepart"></div>
+<small>Ce choix reste dans cet onglet. Le lien partagé ne change pas.</small>
+</dialog>
 <div id="geoControls" hidden><div><button id="v-carte" aria-pressed="true">Carte</button><button id="v-branches" aria-pressed="false">Par branche</button></div></div><select id="filtre" hidden aria-label="Parcours affichés"></select><span id="libreFiltre" aria-hidden="true"></span>
 <canvas id="carte" hidden role="img" aria-label="Carte des communes de la famille"></canvas>
 <div id="temps" hidden><button id="rejouer" aria-label="Rejouer les parcours dans le temps">▶ Rejouer</button><input id="an" type="range" aria-label="Année"><span id="annee">Toutes dates</span><span id="instant" role="status"></span></div>
@@ -558,7 +582,10 @@ const add=(id,ch,sex,g,q)=>{
   if(B.has(d.pere))p.fa=add(d.pere,p,0,g+1,g==0?0:q);
   if(B.has(d.mere))p.mo=add(d.mere,p,1,g+1,g==0?2:g==1?q+1:q);
   return p};
-const ME=add(DATA.racines[0],null,0,0,0),N=P.length,MAXG=Math.max(...P.map(p=>p.g)),WHO=ME.fn;
+const initial=B.get(DATA.racines[0]),choisi=B.get(history.state?.depart);
+const parentsConnus=d=>[B.get(d.pere),B.get(d.mere)].filter(Boolean);
+const origineArbre=choisi&&parentsConnus(choisi).length&&nomAffiche(choisi)===history.state.nomDepart?choisi:initial;
+const ME=add(origineArbre.id,null,0,0,0),N=P.length,MAXG=Math.max(...P.map(p=>p.g)),WHO=ME.fn;
 ME.uniq=N-1;
 ME.proof=[2,1,0].map(k=>P.filter(p=>p!==ME&&p.ok===k).length);
 /* une petite branche garde assez de place pour rester lisible */
@@ -578,6 +605,42 @@ REG.forEach((_,q)=>{const a=P.filter(p=>p.g>1&&p.q==q);if(!a.some(p=>p.g==2&&p.n
   for(const p of a){const t=2*(p.u-lo)/(hi-lo||1);p.col=mele(DEGRADE[q][t<1?0:1],DEGRADE[q][t<1?1:2],t<1?t:t-1)}});
 /* proches hors lignée directe : la recherche les trouve et mène à l'ancêtre le plus proche */
 const norm=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),KIN=[];
+function partirDe(d){
+  if(d===origineArbre)return $('choixDepart').close();
+  history.replaceState(d===initial?null:{depart:d.id,nomDepart:nomAffiche(d)},'');
+  location.reload()
+}
+const departs=DATA.personnes.filter(d=>parentsConnus(d).length).map(d=>{
+  const nom=nomAffiche(d),parents=parentsConnus(d).map(p=>nomAffiche(p)).join(' et ');
+  return {d,nom,parents,cle:norm(nom)}
+});
+function proposerDeparts(){
+  const saisie=norm($('nomDepart').value.trim()),mots=saisie.split(/\s+/);
+  const liste=$('resultatsDepart');
+  liste.replaceChildren();
+  const proches=new Set([initial,...parentsConnus(initial),...parentsConnus(initial).flatMap(parentsConnus)]);
+  const options=departs.filter(o=>saisie?mots.every(m=>o.cle.includes(m)):proches.has(o.d)||parentsConnus(o.d).some(p=>proches.has(p)));
+  options.sort((a,b)=>Number(b.cle===saisie)-Number(a.cle===saisie)||a.nom.localeCompare(b.nom,'fr'));
+  for(const {d,nom,parents} of options){
+    const bouton=document.createElement('button');
+    bouton.innerHTML=esc(nom)+'<small>Parents connus · '+esc(parents)+'</small>';
+    bouton.onclick=()=>partirDe(d);
+    liste.append(bouton)
+  }
+  if(!options.length)liste.textContent='Aucune ascendance trouvée. Essayez le prénom d’un parent.';
+  liste.scrollTop=0
+}
+$('departActuel').textContent='Départ actuel · '+ME.name;
+if(origineArbre!==initial){
+  $('depart').textContent='Mon départ';
+  $('retourDepart').hidden=false;
+  $('retourDepart').textContent='Revenir à '+nomAffiche(initial);
+  $('retourDepart').onclick=()=>partirDe(initial)
+}
+$('depart').onclick=()=>{$('nomDepart').value='';proposerDeparts();$('choixDepart').showModal()};
+$('fermerDepart').onclick=()=>$('choixDepart').close();
+$('choixDepart').onkeydown=e=>e.stopPropagation();
+$('nomDepart').oninput=proposerDeparts;
 {const at=new Map(P.map(p=>[p.id,p])),left=DATA.personnes.filter(o=>!at.has(o.id));
  const link=o=>{const sibling=P.find(p=>p.sibs.includes(o));
   if(sibling)return[sibling,'fratrie de '+sibling.fn];
@@ -3030,6 +3093,13 @@ function parcoursPortrait(d){
     (t.ok<2?'<small>'+(t.ok?'Certaines étapes restent à confirmer.':'Parcours hypothétique.')+'</small>':'')+
     '<button data-parcours="'+esc(d.id)+'">Voir les étapes sur la carte ↗</button></section>'
 }
+const boutonDepart=d=>d!==origineArbre&&parentsConnus(d).length?
+  '<button data-depart="'+esc(d.id)+'">Partir de '+esc(d.prenoms)+'</button>':'';
+function lienFamille(p,d,label){
+  const direct=ancetreParId.get(d.id);
+  return '<button data-i="'+(direct||p).i+'"'+(direct?'':' data-kin="'+esc(d.id)+'"')+'>'+label+' · '+esc(nomAffiche(d))+'</button>'
+}
+const autresEnfants=(p,d)=>DATA.personnes.filter(o=>(o.pere===d.id||o.mere===d.id)&&!p.enfants.some(e=>e.id===o.id&&p.d===d)).map(o=>lienFamille(p,o,'Enfant')).join('');
 function portraitProche(p,o){
   const nom=nomProche(o);
   return '<header><button id="x" aria-label="Fermer le portrait">×</button><div class="kicker">'+
@@ -3037,6 +3107,7 @@ function portraitProche(p,o){
     '</h2></header><div class="body" tabindex="0">'+(o.vivant?'<p>Dates et lieux masqués</p>':
       parcoursPortrait(o)+pistesPour(o.id)+'<p>'+status(o.statut,o.confirme_famille)+'</p>'+liensIncertain(o)+events(o)+(o.faits||[]).map(f=>story(f)).join('')+
       (o.note?'<p>'+esc(o.note)+'</p>':'')+fichesGeneanet(o)+sourcesPour(o)+relevesPour(o))+
+    boutonDepart(o)+parentsConnus(o).map(d=>lienFamille(p,d,d.id===o.pere?'Père':'Mère')).join('')+autresEnfants(p,o)+
     '<button data-i="'+p.i+'">Revenir à '+esc(p.fn)+'</button></div>'
 }
 function portrait(p,proche){
@@ -3060,7 +3131,7 @@ function portrait(p,proche){
   const qui=lien?'<p class="qui">'+esc(lien[0].toUpperCase()+lien.slice(1))+(d.vivant||d.statut==='prouve'?'':' '+status(d.statut,d.confirme_famille))+'</p>':'';
   const preuves=(reperes||'')+facts.map(f=>story(f)).join('')+(d.note&&!d.vivant?'<p>'+esc(d.note)+'</p>':'')+
     (p!=ME&&!d.vivant?'<p>Identité · '+status(d.statut,d.confirme_famille)+'</p>'+liensIncertain(d):'');
-  return heading+'<div class="body" tabindex="0">'+qui+(p==ME?pistesPour(p.id):'')+photograph(p)+intro+parcoursPortrait(d)+
+  return heading+'<div class="body" tabindex="0">'+qui+boutonDepart(d)+(p==ME?pistesPour(p.id):'')+photograph(p)+intro+parcoursPortrait(d)+
     (vie?'<h3>Son histoire</h3>'+vie.map((t,i)=>'<p'+(i?'':' class="lead"')+'>'+esc(t)+'</p>').join(''):'')+
     (anecdote?'<h3>Anecdote familiale</h3><p class="lead">'+esc(anecdote)+'</p>':'')+
     (recits.length?'<h3>À lire aussi</h3>':'')+recits.map(([,titre,,,texte,source,,liens=[]])=>
@@ -3070,7 +3141,7 @@ function portrait(p,proche){
     ).join('')+
     '<h3>Sa famille</h3>'+
     family(ancetreParId.get(d.pere),'Père')+family(ancetreParId.get(d.mere),'Mère')+p.enfants.map(e=>family(e,'Enfant')).join('')+
-    (p.sibs.length?'<h4>Frères et sœurs</h4>'+p.sibs.map(o=>
+    autresEnfants(p,d)+(p.sibs.length?'<h4>Frères et sœurs</h4>'+p.sibs.map(o=>
       '<button data-i="'+p.i+'" data-kin="'+esc(o.id)+'">'+esc(nomProche(o))+'</button>').join(''):'')+
     (!ancetreParId.has(p.d.pere)&&!ancetreParId.has(p.d.mere)?'<p>Parents encore inconnus.</p>':'')+
     (communs.has(p)?'<p>Deux branches se rejoignent ici : '+esc(p.fn)+' est ancêtre de '+esc(WHO)+' par '+p.enfants.map(e=>esc(e.name)).join(' et par ')+'.</p>':'')+
@@ -3093,6 +3164,7 @@ function choose(p,go,proche){
 }
 $('card').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.depart)return partirDe(B.get(b.dataset.depart));
   if(b.hasAttribute('data-piste'))return voirPiste(b);
   if(tour)endJourney();
   if(b.dataset.parcours){
