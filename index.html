@@ -2601,7 +2601,6 @@ function installerFamille(plan){
  const directs=new Set([root,...parents[root],...grands]);
  const deploiement=espaceUnions&&Math.min(...ys)<=-4*DY;
  const niveauGrands=-2*DY;
- const contours=new Map();
  // Un rang par génération. On réserve à chaque ménage la largeur cumulée de
  // ses enfants, sans jamais modifier le rang fourni par le plan familial.
  function disposerMaisons(){
@@ -2675,20 +2674,6 @@ function installerFamille(plan){
      const row=[...pris].filter(j=>ys[j]===ys[i]);
      const d=origine.get(i)<0?-1:1;
      xs[i]=d*(Math.max(0,...row.map(j=>d*xs[j]))+DX*1.35);pris.add(i)
-   }
-   // Isoler les rameaux intérieurs par leur emprise réelle.
-   for(const {groupe,side} of maisons){
-     if(groupe.length!==2)continue;
-     const [externe,interne]=side<0?groupe:[...groupe].reverse();
-     const sousArbre=new Set([...siblings[interne]].filter(i=>shown.has(i)&&!grands.has(i)));
-     if(!sousArbre.size||![...siblings[externe]].some(i=>shown.has(i)))continue;
-     for(const i of sousArbre)for(const j of [...kids[i],...mates[i]])if(shown.has(j))sousArbre.add(j);
-     const ids=[...sousArbre];
-     if(ids.some(i=>directs.has(i)||side*(xs[i]-xs[externe])<=0))continue;
-     const bord=side*Math.max(...ids.map(i=>side*xs[i]))+side*DX*.82;
-     const retour=side*Math.min(...ids.map(i=>side*xs[i]))-side*DX*.82;
-     const bas=Math.max(...ids.map(i=>ys[i]))+.78*DY;
-     contours.set(externe,{bord,retour,bas})
    }
    // Les branches anciennes s'ouvrent progressivement depuis leur descendance.
    for(const y of [...new Set([...shown].map(i=>ys[i]))].filter(y=>y<niveauGrands).sort((a,b)=>b-a)){
@@ -2768,6 +2753,7 @@ function installerFamille(plan){
    }
    dernierChoix=null
  }
+ // La filiation sélectionnée remplace temporairement les lignes qui la croiseraient.
  function choisirTraces(){
    const choix=selId+'/'+hot;
    if(choix===dernierChoix)return;
@@ -2838,7 +2824,8 @@ function installerFamille(plan){
      for(const f of items){
        if(f.x-f.l>f.r-f.x)ordre.push(f);else ordre.unshift(f)
      }
-     ordre.forEach((f,j)=>f.niveau=ordre.length===1?.5:.27+.46*j/(ordre.length-1))
+     // Garder les horizontales à distance des cartouches des deux générations.
+     ordre.forEach((f,j)=>f.niveau=ordre.length===1?.5:.4+.2*j/(ordre.length-1))
    }
  }
  for(const {ps,cs,niveau} of sets.values()){
@@ -2854,8 +2841,7 @@ function installerFamille(plan){
    const rail=cy-DY*(1-niveau);
    const raccord=[tx,rail];
    for(const i of cs){
-     const pied=[xs[i],rail],contour=contours.get(i);
-     const path=contour?[...start,raccord,[contour.bord,rail],[contour.bord,contour.bas],[contour.retour,contour.bas],[contour.retour,cy-DY*.21],[xs[i],cy-DY*.21],points[i]]:[...start,raccord,pied,points[i]];
+     const pied=[xs[i],rail],path=[...start,raccord,pied,points[i]];
      segment([i,...ps],path,tones[i],ps.some(j=>unknown(i,j))?1:0);
      const s=segments.at(-1);s.foyer=ps;s.principal=directs.has(i);
      for(const j of ps)trace(i,j,[points[j],...path],unknown(i,j)?1:0)
@@ -3380,14 +3366,27 @@ function installerFamille(plan){
    }
    if(previous[2]&&g[2])scaleAt(g[0],g[1],k*g[2]/previous[2]);previous=g;bounds();invalidate()
  };
- box.onpointerleave=()=>{if(selId<0)selectBranch(-1)};
+ box.onpointerleave=()=>{if(selId<0&&k>=.46)selectBranch(-1)};
  box.onpointercancel=box.onpointerup=e=>{
    if(!pointers.has(e.pointerId))return;
    pinchRoot=false;pointers.delete(e.pointerId);if(pointers.size){previous=gesture();moved=true;return}
    box.classList.remove('drag');
    if(moved||e.type==='pointercancel')return;
    const i=hit(e.clientX,e.clientY);
-   if(k<.46){remember();let pt=world(e.clientX,e.clientY);
+   if(k<.46){
+     // Montrer la filiation masquée sans déplacer la vue, même sur écran tactile.
+     if(selId<0){
+       if(i>=0&&hot!==i&&parents[i].some(j=>traces.get(edge(i,j))?.ligne?.visible===false)){
+         selectBranch(i);return
+       }
+       if(hot>=0){
+         const ouvrir=i===hot;
+         selectBranch(-1);
+         if(i<0)return;
+         if(ouvrir){remember();details(i);return}
+       }
+     }
+     remember();let pt=world(e.clientX,e.clientY);
      if(i>=0&&selId>=0){details(i);return}
      jump(...(i>=0?points[i]:pt),i>=0&&(k>.08||directs.has(i))?.79:Math.min(.8,k*3.2));return}
    if(i>=0){remember();details(i)}else closeDetails()
@@ -3398,7 +3397,7 @@ function installerFamille(plan){
  ecouterFamille('keydown',e=>{
    if($('famille').hidden||document.querySelector('dialog[open]'))return;
    if(e.key==='Escape'){
-     if(!list.hidden){dismiss();search.blur()}else if(selId>=0){closeDetails();box.focus()}else familleFermer();
+     if(!list.hidden){dismiss();search.blur()}else if(selId>=0){closeDetails();box.focus()}else if(k<.46&&hot>=0)selectBranch(-1);else familleFermer();
      return
    }
    if(e.target===search||card.contains(e.target))return;
