@@ -40,6 +40,22 @@ nav button[aria-pressed=true]{background:var(--ink);color:var(--deep)}
 #cadrerAlgerie{flex:none;min-height:42px;margin-bottom:8px;color:#ffda93;border:1px solid var(--line);border-radius:10px}
 #ll button{display:block;width:100%;text-align:left;padding:6px 12px;line-height:1.25}
 #ll small{display:block}
+#choixLignee{display:flex;flex:none;gap:3px;padding:3px;margin-bottom:8px;background:var(--bg);border-radius:11px}
+#choixLignee button{flex:1;padding:0 4px;min-height:38px;font-size:15px}
+#choixLignee [aria-pressed=true]{color:var(--deep);background:var(--ink);font-weight:600}
+#lines h2,#ll button,#etapesLignee{overflow-wrap:anywhere}
+#detailLignee{display:flex;min-height:0;flex-direction:column;gap:6px}
+#detailLignee>div{display:flex;align-items:center;justify-content:space-between}
+#detailLignee>div button{font-size:14px;padding:0 6px;color:var(--soft)}
+#autreChemin{border:1px solid var(--line)}
+#etapesLignee{list-style:none;padding:0 8px;margin:0;overflow:auto;overscroll-behavior:contain}
+#etapesLignee li{position:relative;padding:4px 0 10px 24px;line-height:1.3}
+#etapesLignee li:not(:last-child)::after{content:"";position:absolute;left:5px;width:2px;top:17px;bottom:-12px;background:var(--line)}
+#etapesLignee li::before{content:"";position:absolute;left:1px;top:10px;width:10px;height:10px;border-radius:50%;background:var(--branche,var(--ink))}
+#etapesLignee li:last-child{color:#ffdfa8}
+#etapesLignee small{display:block;margin-top:2px}
+#suivreChemin{flex:none;background:#ff8262;color:#2a0d05;font-weight:600}
+@media(max-height:400px){#lines:has(#choixLignee:not([hidden])),#lines:has(#detailLignee:not([hidden])){top:8px;bottom:8px;left:auto;right:8px;max-width:calc(100% - 16px);z-index:6}}
 :root{--bottom:calc(env(safe-area-inset-bottom,0px) + 12px);--serif:"Young Serif",Georgia,serif}
 #hits{max-height:45dvh;overflow:auto}
 #find{z-index:4}
@@ -542,7 +558,20 @@ nav button{padding:0 6px;font-size:12px}
 <button id="tour" aria-haspopup="dialog" aria-expanded="false">Remonter une lignée</button>
 <div id="z"><button id="out" aria-label="Dézoomer">−</button><button id="in" aria-label="Zoomer">+</button><button id="all" style="width:auto;font-size:15px;padding:0 12px">Tout voir</button></div>
 <button id="pistesAlgerie" hidden aria-controls="lines" aria-haspopup="dialog"></button></div>
-<section id="lines" role="dialog" aria-labelledby="lines-title" hidden><h2 id="lines-title">Quel nom remonter ?</h2><button id="lx" aria-label="Fermer">×</button><input id="lq" type="search" autocomplete="off" placeholder="Filtrer les noms" aria-label="Filtrer les noms de famille"><div id="ll"></div></section>
+<section id="lines" role="dialog" aria-labelledby="lines-title" hidden>
+  <h2 id="lines-title">Quel nom remonter ?</h2><button id="lx" aria-label="Fermer">×</button>
+  <div id="choixLignee" role="group" aria-label="Choisir la destination" hidden>
+    <button id="parNom" aria-pressed="true">Par nom</button>
+    <button id="parPersonne" aria-pressed="false">Par personne</button>
+  </div>
+  <input id="lq" type="search" autocomplete="off" placeholder="Filtrer les noms" aria-label="Filtrer les noms de famille">
+  <div id="ll"></div>
+  <div id="detailLignee" hidden>
+    <div><button id="retourAncetres">← Ancêtres</button><button id="autreChemin" hidden></button></div>
+    <ol id="etapesLignee" tabindex="0" aria-label="Chemin de filiation"></ol>
+    <button id="suivreChemin">Suivre ce chemin</button>
+  </div>
+</section>
 <nav id="nav" aria-label="Forme de l'arbre"></nav>
 </div>
 <script>
@@ -3268,7 +3297,7 @@ function stage(i,paused){
   const p=tour.path[tour.i];
   $('journey').classList.toggle('running',!paused);
   $('prev').disabled=tour.i===0;$('next').disabled=tour.i===last;
-  $('pause').textContent=paused?(tour.i===last?'Terminer':'Reprendre'):'Pause';
+  $('pause').textContent=paused?(tour.i===last?'Terminer':tour.manuel?'Continuer':'Reprendre'):'Pause';
   if(paused){
     $('chapter').textContent='Génération '+tour.i+' sur '+last+(p.yr?'  ·  '+p.yr:'');
     $('caption').textContent=p.name;
@@ -3300,15 +3329,16 @@ function followLine(t,raw){
   $('progress').style.transform='scaleX('+clamp(s/Math.max(n,1))+')';
   if(s>n+1.2)finishLine()
 }
-function climb(end,path){
+function climb(end,path,parcourir=false){
   if(!path){path=[];for(let p=end;p;p=p.ch)path.unshift(p)}
   moved=true;morph=1;cur.set(L[view]);wt=only(view);grow=99;vel=[0,0];fly=null;
-  if(still){choose(end,true);return}
+  if(still&&!parcourir){choose(end,true);return}
   $('app').classList.add('playing');$('journey').hidden=false;
-  tour={path};stage(0,false);$('pause').focus({preventScroll:true})
+  tour={path,manuel:still};stage(0,still);$('pause').focus({preventScroll:true})
 }
 $('pause').onclick=()=>{
   if(tour.paused&&tour.i===tour.path.length-1)finishLine();
+  else if(tour.manuel)stage(tour.i+1,true);
   else stage(tour.i,!tour.paused)
 };
 $('prev').onclick=()=>stage(tour.i-1,true);
@@ -3344,9 +3374,16 @@ document.addEventListener('visibilitychange',()=>{
 });
 const plain0=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const named=p=>p.d.nom&&!/^[(\[]/.test(p.d.nom),LINES=[];
+// L'arbre dessiné a un point par personne. Les chemins conservent aussi
+// les filiations où le parent a déjà été placé ailleurs sur le cercle.
+const cheminsAscendants=new Map();
 {const by=new Map();
  function visit(path){
   const end=path[path.length-1];
+  if(end!==ME){
+    if(!cheminsAscendants.has(end))cheminsAscendants.set(end,[]);
+    cheminsAscendants.get(end).push(path)
+  }
   const parents=[end.d.pere,end.d.mere].map(id=>ancetreParId.get(id)).filter(Boolean);
   for(const p of parents)if(!path.includes(p))visit([...path,p]);
   if(end===ME||!named(end))return;
@@ -3366,7 +3403,50 @@ const named=p=>p.d.nom&&!/^[(\[]/.test(p.d.nom),LINES=[];
   LINES.push(l)
  }
  LINES.sort((a,b)=>a.g-b.g||b.n-a.n||a.nom.localeCompare(b.nom,'fr'))}
-let liste='lignees';
+for(const chemins of cheminsAscendants.values())chemins.sort((a,b)=>a.length-b.length);
+const ancetresParProximite=[...cheminsAscendants.keys()].sort((a,b)=>
+  cheminsAscendants.get(a)[0].length-cheminsAscendants.get(b)[0].length||a.name.localeCompare(b.name,'fr'));
+let liste='lignees',destination=null,numeroChemin=0;
+const relationEtape=(enfant,parent)=>enfant.d.pere===parent.id?'Père':'Mère';
+function montrerChemin(p,numero=0){
+  destination=p;numeroChemin=numero;
+  const chemins=cheminsAscendants.get(p),trajet=chemins[numero];
+  $('choixLignee').hidden=$('lq').hidden=$('ll').hidden=true;
+  $('detailLignee').hidden=false;
+  $('lines-title').textContent='Vers '+p.name;
+  $('autreChemin').hidden=chemins.length<2;
+  $('autreChemin').textContent='Chemin '+(numero+1)+' sur '+chemins.length+' ›';
+  $('autreChemin').title='Voir un autre chemin vers cette personne';
+  $('etapesLignee').innerHTML=trajet.map((a,i)=>{
+    const enfant=trajet[i-1];
+    let lien='Point de départ';
+    if(enfant){
+      const preuve=enfant.d[enfant.d.pere===a.id?'statut_pere':'statut_mere'];
+      lien=relationEtape(enfant,a)+' · génération '+i;
+      if(preuve==='hypothese')lien+=' · Hypothèse';
+      else if(preuve==='a_confirmer')lien+=enfant.d.confirme_famille?' · Selon la famille':' · À vérifier'
+    }
+    return '<li style="--branche:'+esc(a.col||CREAM)+'">'+esc(a.name)+'<small>'+esc(lien)+'</small></li>'
+  }).join('');
+  $('etapesLignee').scrollTop=0;
+  $('suivreChemin').textContent=still?'Parcourir par étapes':'Suivre ce chemin';
+  rects()
+}
+function retournerAuxAncetres(){
+  const i=destination.i;
+  destination=null;
+  $('detailLignee').hidden=true;
+  $('choixLignee').hidden=$('lq').hidden=$('ll').hidden=false;
+  $('lines-title').textContent='Depuis '+ME.fn;
+  $('ll').querySelector('[data-ancetre="'+i+'"]')?.focus({preventScroll:true});
+  rects()
+}
+$('retourAncetres').onclick=retournerAuxAncetres;
+$('autreChemin').onclick=()=>montrerChemin(destination,(numeroChemin+1)%cheminsAscendants.get(destination).length);
+$('suivreChemin').onclick=()=>{
+  const cible=destination,trajet=cheminsAscendants.get(cible)[numeroChemin];
+  openLines(false);climb(cible,trajet,true)
+};
 const fratriesListe=familles.flatMap(({p,membres})=>membres.map(o=>({p,o,nom:nomProche(o)})))
   .sort((a,b)=>a.nom.localeCompare(b.nom,'fr'));
 let choixPistes=pistes;
@@ -3414,6 +3494,16 @@ $('montrerPistes').onclick=()=>{
 };
 const fillLines=()=>{
   const s=plain0($('lq').value).trim();
+  if(liste==='ancetres'){
+    const mots=s.split(/\s+/);
+    $('ll').innerHTML=ancetresParProximite.filter(p=>mots.every(m=>p.key.includes(m))).map(p=>{
+      const chemins=cheminsAscendants.get(p),trajet=chemins[0],g=trajet.length-1;
+      const repere=g===1?relationEtape(ME,p):'Génération '+g+' · via '+trajet[g-1].fn;
+      const detail=repere+(p.b?' · '+p.b:'')+(chemins.length>1?' · '+chemins.length+' chemins':'');
+      return '<button data-ancetre="'+p.i+'">'+esc(p.name)+'<small>'+esc(detail)+'</small></button>'
+    }).join('')||'<p>Aucun ancêtre trouvé</p>';
+    return
+  }
   if(liste==='pistes'){
     $('ll').innerHTML=choixPistes.filter(g=>{
       const noms=plain0([g.titre,g.lieu,nomRepere(g),g.avis,...g.famille.map(o=>o.nom),...(g.enfants||[]).map(o=>o.nom)].join(' '));
@@ -3430,30 +3520,42 @@ const fillLines=()=>{
   $('ll').innerHTML=(s?'':'<button data-l="-1">Au hasard<small>Une lignée surprise</small></button>')+
     (LINES.map((l,i)=>l.k.includes(s)?`<button data-l="${i}">${esc(l.nom)}<small>${esc(l.via+l.end.name)} · génération ${l.depth} · ${l.n} personne${l.n>1?'s':''} du nom</small></button>`:'').join('')||'<button disabled>Aucun nom</button>')
 };
-const openLines=(o,mode=liste)=>{
+const openLines=(o,mode=liste,conserver=false)=>{
   liste=mode;
+  destination=null;
+  const personne=mode==='ancetres',remonter=mode==='lignees'||personne;
   $('lines').hidden=!o;
   $('tools').style.visibility=o?'hidden':'';
-  $('tour').setAttribute('aria-expanded',o&&mode==='lignees');
+  $('tour').setAttribute('aria-expanded',o&&remonter);
   $('fratries').setAttribute('aria-expanded',o&&mode==='fratries');
   if(o){
+    $('detailLignee').hidden=true;
+    $('choixLignee').hidden=!remonter;
+    $('lq').hidden=$('ll').hidden=false;
+    $('parNom').setAttribute('aria-pressed',String(!personne));
+    $('parPersonne').setAttribute('aria-pressed',String(personne));
     cadrerAlgerie.hidden=mode!=='pistes'||!recherchesParente.length||choixPistes===pistes;
-    $('lines-title').textContent=mode==='pistes'?choixPistes.length+' pistes à vérifier':mode==='fratries'?'Frères et sœurs':'Quel nom remonter ?';
-    $('lq').placeholder=mode==='pistes'?'Filtrer les pistes':'Filtrer les noms';
-    $('lq').setAttribute('aria-label',mode==='pistes'?'Filtrer les pistes':mode==='fratries'?'Filtrer les fratries':'Filtrer les noms de famille');
-    $('q').value='';$('hits').replaceChildren();choose(null);hov=null;$('lq').value='';
+    $('lines-title').textContent=personne?'Depuis '+ME.fn:mode==='pistes'?choixPistes.length+' pistes à vérifier':mode==='fratries'?'Frères et sœurs':'Quel nom remonter ?';
+    $('lq').placeholder=personne?'Prénom, nom ou année':mode==='pistes'?'Filtrer les pistes':'Filtrer les noms';
+    $('lq').setAttribute('aria-label',personne?'Chercher parmi les ancêtres':mode==='pistes'?'Filtrer les pistes':mode==='fratries'?'Filtrer les fratries':'Filtrer les noms de famille');
+    $('q').value='';$('hits').replaceChildren();choose(null);hov=null;if(!conserver)$('lq').value='';
     fillLines();$('ll').scrollTop=0;
     if(matchMedia('(pointer:fine)').matches)$('lq').focus()
   }
   rects()
 };
+$('parNom').onclick=()=>openLines(true,'lignees',true);
+$('parPersonne').onclick=()=>openLines(true,'ancetres',true);
 const fermerListe=()=>{openLines(false);$(liste==='pistes'?'listePistes':liste==='fratries'?'fratries':'tour').focus()};
 $('tour').onclick=()=>openLines(true,'lignees');$('lx').onclick=fermerListe;$('lq').oninput=fillLines;
-$('lines').onkeydown=e=>{if(e.key==='Escape'){fermerListe()}else if(e.key==='Enter'&&e.target==$('lq')&&$('lq').value.trim()){e.preventDefault();$('ll').querySelector('button:not(:disabled)')?.click()}};
+$('lines').onkeydown=e=>{if(e.key==='Escape'){destination?retournerAuxAncetres():fermerListe()}else if(e.key==='Enter'&&e.target==$('lq')&&$('lq').value.trim()){e.preventDefault();$('ll').querySelector('button:not(:disabled)')?.click()}};
 $('ll').onclick=e=>{
   const b=e.target.closest('button');
   if(!b)return;
   if(b.hasAttribute('data-piste'))return voirPiste(b);
+  if(b.hasAttribute('data-ancetre')){
+    montrerChemin(P[+b.dataset.ancetre]);$('retourAncetres').focus();return
+  }
   openLines(false);
   if(b.dataset.kin){choose(P[b.dataset.i],true,B.get(b.dataset.kin));return}
   const i=+b.dataset.l;
