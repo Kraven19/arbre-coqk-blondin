@@ -3133,7 +3133,7 @@ function installerFamille(plan){
       const size=priority<2?13:12;
       g.font='600 '+size+'px Figtree,system-ui';
       const half=Math.min(58,g.measureText(txt).width/2+5);
-      const dy=Math.max(12,k*38+10);
+      const dy=Math.max(13,k*38+11.5);
       const positions=[[0,dy],[0,-dy]];
       if(grands.has(i)&&overview()){
         const paire=jonctions.find(g=>g.includes(i)),sens=jonctions.length===2?(jonctions[0]===paire?-1:1):u<w/2?-1:1;
@@ -3170,11 +3170,21 @@ function installerFamille(plan){
           const anchor=col?w/2+(col.x-cx)*k:r.grp.reduce((s,i)=>s+screen(i)[0],0)/r.grp.length;
           if(anchor<0||anchor>w)continue;
           const half=Math.min(limit,g.measureText(r.n).width)/2;
-          const x=Math.max(half+6,Math.min(w-half-6,anchor));
+          const centre=Math.max(half+6,Math.min(w-half-6,anchor));
           const top=Math.min(...r.grp.map(i=>screen(i)[1]));
-          let y=top-font-8;
-          while(placed.some(p=>Math.abs(x-p.x)<half+p.half+8&&Math.abs(y-p.y)<font+6)||positions.some(([u,v])=>Math.abs(u-x)<half+5&&Math.abs(v-y)<font*.65))y-=font+5;
-          if(y<(mobile()?96:88))continue;
+          let x=centre,y=top-font-7;
+          const libre=(x,y)=>x>=half+4&&x<=w-half-4&&y>(mobile()?96:88)
+            &&!placed.some(p=>Math.abs(x-p.x)<half+p.half+8&&Math.abs(y-p.y)<font+6)
+            &&!positions.some(([u,v])=>Math.abs(u-x)<half+5&&Math.abs(v-y)<font*.65);
+          let ok=false;
+          for(let ligne=0;ligne<4&&!ok;ligne++){
+            y=top-font-7-ligne*(font+4);
+            for(const ecart of [0,.5,-.5,1,-1,1.5,-1.5]){
+              x=centre+ecart*half;
+              if(libre(x,y)){ok=true;break}
+            }
+          }
+          if(!ok){x=centre;y=top-font-5;g.fillStyle='#0d2b24';g.fillRect(x-half-2,y-font*.55,half*2+4,font*1.1)}
           placed.push({x,y,half});
           g.fillStyle=r.c;g.fillText(r.n,x,y,limit)
         }
