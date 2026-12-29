@@ -1265,6 +1265,7 @@ function modeRecit(i){
     sommaireRecits(panneau)
   }else{
     const [id,titre,lieu,personnes,texte,source,carte,liens=[]]=r;
+    noterVisite('Histoire',titre);
     lus.add(i);heros=P.find(p=>p.id===id);
     panneau.style.setProperty('--b',heros.col);
     panneau.innerHTML='<div class="barre"><button class="sommaire" data-index="-1">‹ Toutes les histoires</button><button data-taille="-2" aria-label="Réduire le texte">A−</button><button data-taille="2" aria-label="Agrandir le texte">A+</button></div><small>'+esc(lieu)+'</small><h2>'+esc(titre)+'</h2><h3>'+esc(personnes)+'</h3>'+
@@ -2296,6 +2297,7 @@ function rubriqueVers(r){
   if(avant==='histoires'&&chapitre>=0&&r!=='histoires')memoriserSortie(r);
   if(avant==='histoires'&&chapitre<0){indexRecits.y=$('recit').scrollTop;indexRecits.decalage=null;indexRecits.dernier=-1}
   rubrique=r;
+  if(avant!==r)noterVisite('Rubrique',r);
   if(r!=='lieux')resetListe();
   cv.removeAttribute('aria-hidden');
   for(const n of ['arbre','lieux','histoires'])$('e-'+n).setAttribute('aria-pressed',n===r);
@@ -4679,6 +4681,7 @@ function choose(p,go,proche){
   if(p){
     c.style.setProperty('--branch',p.col);
     c.innerHTML=portrait(p,proche);preparerPortrait();
+    noterVisite('Fiche',nomAffiche(proche||p.d));
     c.querySelector('.body').scrollTop=0;
     if(go){moved=true;grow=99;morph=1;cur.set(L[view]);wt=only(view);
       goTo(near(p),PERSON_MS)}
@@ -4816,6 +4819,7 @@ function followLine(t,raw){
   if(s>n+1.2)finishLine()
 }
 function climb(end,path,parcourir=false){
+  if(end)noterVisite('Parcours',end.name);
   if(!path){path=[];for(let p=end;p;p=p.ch)path.unshift(p)}
   moved=true;morph=1;cur.set(L[view]);wt=only(view);grow=99;vel=[0,0];fly=null;
   if(still&&!parcourir){choose(end,true);return}
