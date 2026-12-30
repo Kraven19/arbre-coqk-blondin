@@ -1032,8 +1032,8 @@ let dureeVue=MORPH_MS;
 const fit=v=>{
   const [a,b,c,d]=cadrePistes(v),small=compact(),plat=v===2||v===3;
   const rond=v===0&&principale,etroit=legendeDessous();
-  const top=rond?(small?170:H<=540?121:etroit?136:85):small?(H>550?112:pistesVisibles?122:76):plat?74:30;
-  const bot=rond?(small?(pistesVisibles?180:132)+112:etroit?182:138):small?(H>550?(pistesVisibles?180:132):pistesVisibles?170:142):90;
+  const top=rond?(small?170:H<=540?121:etroit?136:85):small?176:plat?74:30;
+  const bot=rond?(small?(pistesVisibles?180:132)+112:etroit?182:138):small?(pistesVisibles?244:198):90;
   const pad=small?22:45,side=rond?colonneOutils():!small&&plat?160:0;
   const largeur=rond&&!small&&!etroit&&H>540?Math.max(W*.55,W-490):W-pad*2-side;
   const k=Math.min(largeur/(c-a+80),Math.max(100,H-top-bot)/(d-b+80));
@@ -3811,6 +3811,65 @@ function nommeLieux(){
     }
   }
 }
+// Une même recherche de place libre pour les six formes et toutes les racines.
+// Cumuler les points par rectangle pour tester une légende en temps constant.
+function placerLegendes(){
+  const pas=7,cols=Math.ceil(W/pas)+1,lignes=Math.ceil(H/pas)+1;
+  const grille=new Int32Array(cols*lignes);
+  function marquer(x,y){
+    if(x>=0&&y>=0&&x<W&&y<H)grille[(1+Math.floor(y/pas))*cols+1+Math.floor(x/pas)]++
+  }
+  for(const p of P){
+    marquer(p.x,p.y);
+    if(view===5&&morph===1&&p.g){
+      const [a,b]=secteur(p),rayon=(p.g+.5)*RING*cam.k;
+      const n=Math.ceil((b-a)*TAU*rayon/pas);
+      for(let j=0;j<=n;j++){
+        const angle=mix(a,b,j/(n||1))*TAU+Math.PI/2;
+        marquer(ME.x+rayon*Math.cos(angle),ME.y+rayon*Math.sin(angle))
+      }
+    }
+    const tr=morph===1&&L[view].liens?.[p.i];
+    if(!tr)continue;
+    for(let i=2;i<tr.length-2;i+=2){
+      T(tr[i],tr[i+1]);marquer(pt[0],pt[1])
+    }
+  }
+  for(let j=1;j<lignes;j++){
+    let somme=0;
+    for(let i=j*cols+1;i<(j+1)*cols;i++){
+      somme+=grille[i];grille[i]=somme+grille[i-cols]
+    }
+  }
+  const reserves=[...ui,[ME.x-22,ME.y-12,44,48]];
+  return (x,y,w)=>{
+    const demi=w/2,gauche=demi+3,droite=W-gauche;
+    x=clamp(x,gauche,droite);y=clamp(y,31,H-29);
+    let meilleur=Infinity,position=[x,y];
+    function essayer(u,v){
+      const cout=(x-u)**2+(y-v)**2;
+      if(cout>=meilleur)return;
+      const l=u-demi,h=v-28;
+      for(const b of reserves)if(l<b[0]+b[2]&&l+w>b[0]&&h<b[1]+b[3]&&h+54>b[1])return;
+      const a=Math.floor(l/pas),b=Math.ceil((l+w)/pas);
+      const c=Math.floor(h/pas)*cols,d=Math.ceil((h+54)/pas)*cols;
+      if(grille[d+b]-grille[d+a]-grille[c+b]+grille[c+a])return;
+      meilleur=cout;position=[u,v]
+    }
+    essayer(x,y);
+    for(let j=0;(j*pas)**2<meilleur&&j*pas<=H;j++){
+      for(const v of j?[y-j*pas,y+j*pas]:[y]){
+        if(v<31||v>H-29)continue;
+        for(let i=0;i*pas<=W&&pas*pas*(i*i+j*j)<meilleur;i++){
+          if(x-i*pas>=gauche)essayer(x-i*pas,v);
+          if(i&&x+i*pas<=droite)essayer(x+i*pas,v)
+        }
+      }
+    }
+    reserves.push([position[0]-demi,position[1]-28,w,54]);
+    return position
+  }
+}
 function draw(t,dt){
   if(avantLieux&&!$('recit').hidden)cadrerRecit();
   g.setTransform(dpr,0,0,dpr,0,0);g.globalAlpha=1;g.fillStyle='#0d2b24';g.fillRect(0,0,W,H);boxes=[...ui];targets=[];
@@ -3946,9 +4005,10 @@ function draw(t,dt){
   if(prioriteAlgerie)nomsPistes(true);
   /* noms : le contenu change avec la distance, et rien ne se chevauche */
   const rond=view===0&&morph===1;
-  const far=(rond?clamp((1.22-rz)/.18):clamp((2.3-rz)/.8))*clamp((grow-MAXG+4)/3);
-  const branchFont='400 '+(W<380?20:25)+'px "Young Serif",Georgia,serif';
-  if(far>0&&!sel&&!tour)REG.forEach((r,q)=>{
+  const far=clamp((1.22-rz)/.18)*clamp((grow-MAXG+4)/3);
+  const branchFont='400 '+(W<380||compact()&&!rond?20:25)+'px "Young Serif",Georgia,serif';
+  const placerNom=far>0&&!sel&&!tour&&placerLegendes();
+  if(placerNom)REG.forEach((r,q)=>{
     const branche=branches[q];
     if(!branche){r.lab=null;return}
     let x=0,y=0,n=0,b0=9e3;
@@ -4007,10 +4067,8 @@ function draw(t,dt){
         }
       }
     }
-    x=clamp(x,w/2+3,W-w/2-3);
-    for(let t=0;t<6;t++)for(const o of REG.slice(0,q)){if(!o.lab)continue;const ox=(w+o.lw)/2-Math.abs(x-o.lab[0]),oy=54-Math.abs(y-o.lab[1]);if(ox>0&&oy>0){const shifted=x+ox*(x<o.lab[0]?-1:1);if(ox<oy*1.5&&shifted>w/2&&shifted<W-w/2)x=shifted;else y+=oy*(y<o.lab[1]?-1:1)}}
-    x=clamp(x,w/2+3,W-w/2-3);
-    r.lab=[x,y,all,b0];r.lw=w;boxes.push([x-w/2,y-28,w,54]);
+    [x,y]=placerNom(x,y,w);
+    r.lab=[x,y,all,b0];boxes.push([x-w/2,y-28,w,54]);
     if(far>.25)targets.push({branch:q,x,y:y-1,w,h:54})});
   const lvl=rz<2.2?0:rz<5?1:rz<11?2:3,LH=16;let cnt=0;
   const cand=act?[...new Set([...on,...byWeight])]:byWeight;
@@ -4065,7 +4123,7 @@ function draw(t,dt){
   if(far>0&&!sel&&!tour)REG.forEach((r,q)=>{
     if(!r.lab)return;
     const[x,y,n,b]=r.lab;
-    text(r.n,x,y,glass>.5?CREAM:r.c,far,branchFont);
+    text(r.n,x,y,r.c,far,branchFont);
     text(sousTitreBranche(q,n,b),x,y+19,CREAM,far,'500 13px Figtree,sans-serif')
   });
   for(const b of bourgeons){
@@ -4325,7 +4383,7 @@ function sousTitreBranche(q,n,b){
   const {ancetres,recherches}=pistesBranche[q],mot=k=>k+(k>1?' pistes':' piste');
   if(pistesVisibles&&ancetres)return n+ancetres+' ancêtres, dont '+mot(ancetres);
   if(pistesVisibles&&recherches)return n+' ancêtres + '+mot(recherches);
-  const court=view===0&&H<=540&&q!==principale?.q;
+  const court=view===0?H<=540&&q!==principale?.q:compact();
   return n+(n===1?' ancêtre':' ancêtres')+(!court&&W>=380&&n>10&&b<9e3?' depuis '+b:'')
 }
 /* Le plan temporaire inclut les pistes dans le calcul des emplacements.
