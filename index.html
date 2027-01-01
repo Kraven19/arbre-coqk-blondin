@@ -1313,8 +1313,8 @@ function echelleArbre(f){
   return clamp(cam.k*f,zoomInterrompu?.min??min,zoomInterrompu?.max??max)
 }
 const zoomAt=(f,x=W/2,y=H/2)=>{fly=null;moved=true;const k=echelleArbre(f),wx=cam.x+(x-W/2)/cam.k,wy=cam.y+(y-H/2)/cam.k;cam={x:wx-(x-W/2)/k,y:wy-(y-H/2)/k,k}};
-const show=v=>{if(pistesVisibles)debutTraits=performance.now()+(still?0:MORPH_MS);hov=null;vel=[0,0];moved=false;if(v==view&&morph==1){goTo(fit(v));return}
-  dureeVue=MORPH_MS;from.set(cur);wf=[...wt];view=v;try{localStorage.forme=v}catch{}morph=still?1:0;mt=performance.now();kfit=fit(v).k;moved=false;
+const show=(v,retenir=true)=>{if(pistesVisibles)debutTraits=performance.now()+(still?0:MORPH_MS);hov=null;vel=[0,0];moved=false;if(v==view&&morph==1){goTo(fit(v));return}
+  dureeVue=MORPH_MS;from.set(cur);wf=[...wt];view=v;if(retenir)try{localStorage.forme=v}catch{}morph=still?1:0;mt=performance.now();kfit=fit(v).k;moved=false;
   if(still){cur.set(L[v]);wt=only(v)}
   fly=null;const a={...cam},b=fit(v);if(still)cam=b;else fly={at:e=>({x:mix(a.x,b.x,e),y:mix(a.y,b.y,e),k:a.k*Math.pow(b.k/a.k,e)}),t0:mt,ms:MORPH_MS};
   label()};
