@@ -996,6 +996,9 @@ const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
 // avec les événements gesture de Safari. Ne pas lisser un geste déjà continu.
 function gestesZoom(zone,zoom,glisser,signal){
   let echelle=0;
+  // L’iPad peut se présenter comme un Mac en mode bureau.
+  const mac=/^Mac/.test(navigator.userAgentData?.platform||navigator.platform)&&!(navigator.maxTouchPoints>1);
+  let dernierGlissement=-Infinity;
   const position=e=>{
     const r=zone.getBoundingClientRect();
     return [e.clientX-r.left,e.clientY-r.top]
@@ -1009,11 +1012,20 @@ function gestesZoom(zone,zoom,glisser,signal){
     }
     if(!glisser)return;
     e.preventDefault();
-    // Deux doigts en avant/arrière pour zoomer, Maj pour déplacer librement.
+    const cran=mode!==0||(!dx&&(dy%100===0||dy%120===0));
+    // Sur Mac, garder les deux axes, y compris pendant l'inertie.
+    // Un delta de 100 ou 120 pixels isolé peut aussi être un cran de souris.
+    if(mac&&!mode){
+      if(echelle)return;
+      if(!cran||e.shiftKey||e.timeStamp-dernierGlissement<180){
+        dernierGlissement=e.timeStamp;
+        glisser(-dx,-dy);return
+      }
+    }
+    // Sur PC, le défilement vertical zoome et Maj permet le déplacement libre.
     if(!mode&&(e.shiftKey||Math.abs(dx)>Math.abs(dy))){
       glisser(-dx,e.shiftKey?-dy:0);return
     }
-    const cran=mode!==0||(!dx&&(dy%100===0||dy%120===0));
     if(dy)zoom(Math.exp(-clamp(dy*(mode===1?30:mode===2?100:1),-120,120)*.0022),...position(e),cran)
   },{passive:false,signal});
   zone.addEventListener('gesturestart',e=>{e.preventDefault();echelle=e.scale||1},{passive:false,signal});
